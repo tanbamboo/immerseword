@@ -46,6 +46,7 @@ async function refresh(): Promise<void> {
   (el('#opt-online') as HTMLInputElement).checked = settings.onlineFallback;
   (el('#opt-tag-style') as HTMLSelectElement).value = settings.tagStyle;
   (el('#opt-popover-width') as HTMLSelectElement).value = String(settings.popoverWidth);
+  (el('#opt-popover-layout') as HTMLSelectElement).value = settings.popoverLayout;
 
   const mw = await chrome.storage.local.get(['iw:mwKey']);
   const mwInput = el('#opt-mw-key') as HTMLInputElement;
@@ -80,6 +81,12 @@ function bindSettings(): void {
       popoverWidth: Number((event.target as HTMLSelectElement).value) as PopoverWidth,
     });
     status('Popover width saved — applies to the next popover.');
+  });
+  el('#opt-popover-layout').addEventListener('change', async (event) => {
+    await setSettings(sync, {
+      popoverLayout: (event.target as HTMLSelectElement).value as IwSettings['popoverLayout'],
+    });
+    status('Popover layout saved — applies to the next popover.');
   });
   for (const [id, key] of [
     ['#opt-tagging', 'taggingEnabled'],

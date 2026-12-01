@@ -128,6 +128,11 @@ pedagogically sound.
     highlighted
   - popover width configurable — Compact 320 / Default 480 / Wide 640 px (F6), responsive
     clamp on narrow viewports
+  - popover layout configurable (SIP-016): **Comfortable** (POS and
+    example on their own lines, default) or **Compact** (POS inline before
+    the definition, example joined after an em dash) — applies to the main
+    and Learner's sections; the card never exceeds the viewport and
+    scrolls internally when content is taller
 - Lookup chain: **bundled offline core** (top-frequency lemmas with WordNet glosses) →
   **Free Dictionary API** (dictionaryapi.dev, when online fallback is on) →
   **Merriam-Webster Learner's Dictionary** (opt-in third tier, only when the user
@@ -187,7 +192,7 @@ Options page + side panel quick settings:
 - Tag density (SIP-010): **Quiet** (default — learning/unknown + unlisted words only) /
   Full (legacy rarer-than-level marking); the Study pass elevates regardless
 - Tagging: on/off; highlight intensity (subtle/normal/vivid); show candidates on/off
-- Popover width: 320 / 480 / 640 px (default **480**)
+- Popover width: 320 / 480 / 640 px (default **480**); popover layout: Comfortable / Compact (default **Comfortable**, SIP-016)
 - Pass 1 behavior: hide tags entirely vs. faint marks
 - Reader defaults: theme, font, size, width, line height
 - Dictionary: online fallback on/off (offline-only mode); Learner's-dictionary
