@@ -58,9 +58,9 @@ export interface FetchLike {
   }>;
 }
 
-// v2 (SBFP-012): the v1 cache holds 7-day negative entries written by the
-// broken MW normalizer — the bump orphans them; caches refill on demand.
-const CACHE_KEY = 'iw:dictCache2';
+// v3 (SIP-018): v2 entries predate pronunciation-audio fields — the bump
+// refreshes them on demand. (v2 itself orphans v1's poisoned negatives.)
+const CACHE_KEY = 'iw:dictCache3';
 const CACHE_CAP = 2_000;
 const CACHE_PRUNE = 400; // dropped from the oldest end when cap is exceeded
 const NEGATIVE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
@@ -279,7 +279,7 @@ export function normalizeApiEntry(lemma: string, body: unknown): DictionaryEntry
   if (!Array.isArray(body) || body.length === 0) return null;
   const first = body[0] as {
     phonetic?: string;
-    phonetics?: Array<{ text?: string }>;
+    phonetics?: Array<{ text?: string; audio?: string }>;
     meanings?: Array<{
       partOfSpeech?: string;
       synonyms?: string[];
@@ -308,6 +308,17 @@ export function normalizeApiEntry(lemma: string, body: unknown): DictionaryEntry
   if (phonetic) entry.phonetic = phonetic;
   const syns = cleanSynonyms(rawSyns, lemma);
   if (syns.length > 0) entry.synonyms = syns;
+  // SIP-018: audio URLs live across ALL entries (US/UK variants) —
+  // https-only, deduped, US first when the filename says so.
+  const audio = [
+    ...new Set(
+      (body as Array<{ phonetics?: Array<{ audio?: string }> }>)
+        .flatMap((e) => e.phonetics ?? [])
+        .map((p) => p.audio ?? '')
+        .filter((u) => u.startsWith('https://')),
+    ),
+  ].sort((a, b) => Number(b.includes('-us')) - Number(a.includes('-us')));
+  if (audio.length > 0) entry.audio = audio.slice(0, 2);
   return entry;
 }
 
@@ -321,10 +332,16 @@ export function normalizeApiEntry(lemma: string, body: unknown): DictionaryEntry
  * is the definition, `["vis", [{ t }]]` the examples. Text may carry
  * `{bc}`/`{it}`/`{wi}` markup, which is stripped.
  */
+/** SIP-018: builds the audio URL per MW's documented rule. */
+export function mwAudioUrl(name: string): string {
+  const subdir = /^bix/.test(name) ? 'bix' : /^gg/.test(name) ? 'gg' : /^[0-9\W]/.test(name) ? 'number' : name[0];
+  return `https://media.merriam-webster.com/soundc11/${subdir}/${encodeURIComponent(name)}.wav`;
+}
+
 export function normalizeMwLearnersEntry(lemma: string, body: unknown): DictionaryEntry | null {
   if (!Array.isArray(body) || body.length === 0) return null;
   const first = body[0] as {
-    hwi?: { hw?: string; prs?: Array<{ mw?: string; ipa?: string }> };
+    hwi?: { hw?: string; prs?: Array<{ mw?: string; ipa?: string; sound?: { audio?: string } }> };
     fl?: string;
     def?: Array<{ sseq?: unknown[][] }>;
   };
@@ -375,5 +392,14 @@ export function normalizeMwLearnersEntry(lemma: string, body: unknown): Dictiona
   if (senses.length === 0) return null;
   const entry: DictionaryEntry = { lemma, senses };
   if (phonetic) entry.phonetic = `/${phonetic}/`;
+  const audio = [
+    ...new Set(
+      (first.hwi?.prs ?? [])
+        .map((p) => p.sound?.audio ?? '')
+        .filter((n) => n.length > 0)
+        .map(mwAudioUrl),
+    ),
+  ];
+  if (audio.length > 0) entry.audio = audio.slice(0, 1); // US native recordings
   return entry;
 }

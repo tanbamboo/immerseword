@@ -20,6 +20,14 @@ This data never leaves your device through ImmerseWord. If you have Chrome
 Sync enabled, your settings may sync through your own Google account as part
 of Chrome's standard extension-settings sync — we have no access to it.
 
+## Pronunciation audio
+
+When you tap a 🔊 pronunciation button, the audio file is fetched from
+the dictionary that provided it: `media.merriam-webster.com` (US
+recordings, when a Merriam-Webster key is configured) or the Free
+Dictionary API's CDN (`api.dictionaryapi.dev`). Only the audio file is
+requested — no identifiers, nothing else.
+
 ## The optional learner's dictionary
 
 If you paste a Merriam-Webster API key in Settings, lookups that both the
