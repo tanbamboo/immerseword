@@ -129,9 +129,11 @@ export interface IwSettings {
   /**
    * Popover sense rendering (SIP-016): 'cozy' — POS chip and example on
    * their own lines (default); 'compact' — POS inline before the
-   * definition, example joined after an em dash.
+   * definition, example joined after a period (SIP-017).
    */
   popoverLayout: 'cozy' | 'compact';
+  /** Popover palette (SIP-017): 'system' follows the OS color scheme. */
+  popoverTheme: 'light' | 'sepia' | 'dark' | 'system';
 }
 
 export const DEFAULT_SETTINGS: IwSettings = {
@@ -143,4 +145,5 @@ export const DEFAULT_SETTINGS: IwSettings = {
   tagStyle: 'underline',
   popoverWidth: 480,
   popoverLayout: 'cozy',
+  popoverTheme: 'light',
 };

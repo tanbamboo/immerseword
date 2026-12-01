@@ -192,6 +192,7 @@ async function init(): Promise<void> {
   popoverRef = popover;
   popover.setWidth(currentSettings.popoverWidth);
   popover.setLayout(currentSettings.popoverLayout);
+  popover.setTheme(currentSettings.popoverTheme);
 
   // Immersive reader (ADR-0006): on-demand overlay, tagging re-scans the
   // extracted article inside the shadow root.
@@ -328,6 +329,11 @@ function applyPopoverLayoutSetting(settings: IwSettings): void {
   popoverRef?.setLayout(settings.popoverLayout);
 }
 
+/** Popover palette (SIP-017): live attribute flip, even on an open card. */
+function applyPopoverThemeSetting(settings: IwSettings): void {
+  popoverRef?.setTheme(settings.popoverTheme);
+}
+
 chrome.storage.onChanged.addListener((changes, area) => {
   if (area !== 'sync' || !changes['iw:settings'] || !tagger) return;
   const next = { ...DEFAULT_SETTINGS, ...(changes['iw:settings'].newValue as Partial<IwSettings>) };
@@ -339,6 +345,7 @@ chrome.storage.onChanged.addListener((changes, area) => {
   applyTagStyleSetting(next);
   applyPopoverWidthSetting(next);
   applyPopoverLayoutSetting(next);
+  applyPopoverThemeSetting(next);
   if (levelChanged || densityChanged) {
     tagger.untag();
     if (next.taggingEnabled) void tagger.scan(document.body);

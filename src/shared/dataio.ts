@@ -109,6 +109,9 @@ export function parseImportPayload(raw: string): ImportResult {
     if (s.level && ['2k', '5k', '10k', '20k'].includes(s.level)) settings.level = s.level;
     if (s.tagDensity === 'quiet' || s.tagDensity === 'full') settings.tagDensity = s.tagDensity;
     if (s.popoverLayout === 'cozy' || s.popoverLayout === 'compact') settings.popoverLayout = s.popoverLayout;
+    if (['light', 'sepia', 'dark', 'system'].includes(String(s.popoverTheme))) {
+      settings.popoverTheme = s.popoverTheme as IwSettings['popoverTheme'];
+    }
     if (typeof s.taggingEnabled === 'boolean') settings.taggingEnabled = s.taggingEnabled;
     if (typeof s.pass1ShowMarks === 'boolean') settings.pass1ShowMarks = s.pass1ShowMarks;
     if (typeof s.onlineFallback === 'boolean') settings.onlineFallback = s.onlineFallback;

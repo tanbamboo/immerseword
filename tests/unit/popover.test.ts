@@ -620,7 +620,7 @@ describe('popover layout modes (SIP-016)', () => {
     const para = popover._card.querySelector('.def') as HTMLElement;
     expect(para.querySelector('.pos')?.textContent).toBe('verb'); // inline POS
     expect(para.textContent).toContain('discover or determine');
-    expect(para.textContent).toContain('—');
+    expect(para.textContent).toContain('.');
     expect(para.querySelector('.ex-inline')?.textContent).toContain('she observed a change');
     expect(popover._card.querySelector('.sense > .ex')).toBeNull(); // no separate example paragraph
     popover.close();
@@ -654,6 +654,50 @@ describe('popover layout modes (SIP-016)', () => {
     expect(popover._card.classList.contains('compact')).toBe(false); // still cozy
     await popover.openFor(null, 'observe');
     expect(popover._card.classList.contains('compact')).toBe(true);
+    popover.close();
+  });
+});
+
+describe('compact separator + popover themes (SIP-017)', () => {
+  function openWith(sense: { definition: string; example?: string; partOfSpeech?: string }) {
+    const entry: DictionaryEntry = { lemma: 'w', senses: [sense] };
+    const popover = createPopover({
+      lookup: async () => ({ entry, source: 'core' }),
+      vocab: createVocabStore(fakeStorage()),
+    });
+    popover.setLayout('compact');
+    return popover.openFor(null, 'w').then(() => popover);
+  }
+
+  it('adds a period after a bare definition, never after a sentence', async () => {
+    const p1 = await openWith({ definition: 'to watch carefully', example: 'Observe it.' });
+    expect(p1._card.querySelector('.def')?.textContent).toContain('carefully. ');
+    p1.close();
+
+    const p2 = await openWith({ definition: 'to watch carefully.', example: 'Observe it.' });
+    const t = p2._card.querySelector('.def')?.textContent ?? '';
+    expect(t).toContain('carefully. ');
+    expect(t).not.toContain('carefully.. ');
+    p2.close();
+  });
+
+  it('normalizes WordNet trailing semicolons before adding the period', async () => {
+    const p = await openWith({ definition: 'the state or fact of existing;', example: 'It exists.' });
+    const t = p._card.querySelector('.def')?.textContent ?? '';
+    expect(t).toContain('existing. ');
+    expect(t).not.toContain(';');
+    p.close();
+  });
+
+  it('setTheme flips the card attribute live, including on an open popover', async () => {
+    const popover = await openWith({ definition: 'to watch' });
+    expect(popover._card.dataset.theme).toBeUndefined(); // light = no attribute
+    popover.setTheme('sepia');
+    expect(popover._card.dataset.theme).toBe('sepia');
+    popover.setTheme('system');
+    expect(popover._card.dataset.theme).toBe('system');
+    popover.setTheme('light');
+    expect(popover._card.dataset.theme).toBeUndefined();
     popover.close();
   });
 });
