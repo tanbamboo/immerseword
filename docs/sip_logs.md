@@ -734,3 +734,38 @@ PR merges. Append-only — never rewrite a merged proposal.
   brought definition-word links (SIP-007) into the Learner's section,
   which previously rendered plain text. Version intentionally NOT
   bumped; test zip rebuilt at 1.0.3.
+
+---
+
+## SIP-017 — compact separator "." ; popover themes (light/sepia/dark/system)
+
+- **Requested:** 2026-12-01 (`feat-2026-12-01-002`)
+- **Motivation:** em dash read as a range/apposition rather than a full
+  stop; and the fixed cream card clashes with dark-mode pages.
+- **Scope:**
+  1. Compact sense separator becomes a period: `definition. "example"`.
+     Trailing `;`/`,` from WordNet glosses is normalized first so no
+     ";." appears; a period is added only when the definition lacks
+     terminal punctuation.
+  2. New setting `popoverTheme: 'light' | 'sepia' | 'dark' | 'system'`
+     (default 'light' = current colors). The card's palette moves to
+     CSS custom properties; 'system' follows `prefers-color-scheme` via
+     a media query inside the shadow stylesheet. Options-page select;
+     applies LIVE to an open card (attribute flip, no re-render).
+- **Technical approach:** `--iw-*` variables on `.card` with
+  `[data-theme]` variants (+ dark duplicated under the media query for
+  'system'); `setTheme()` sets `card.dataset.theme`; status-chip tints
+  and the amber example-highlight stay constant (self-contained chips
+  legible on every palette). Compact separator logic in
+  `renderSenseBlock`.
+- **Test plan:** unit — separator ("." added after bare definitions,
+  not after sentences, ";" normalized); setTheme flips the attribute
+  immediately incl. on an open card; dataio round-trip carries
+  popoverTheme. Gates green. (Palette CSS untested per house rule.)
+- **Risks / edge cases:** definitions ending in "?" keep their mark;
+  'system' changes only on OS theme flip (media query re-evaluates
+  live); no contrast regressions — muted/border values chosen as pairs.
+- **Docs:** PRD F2 + F6.
+- **Outcome:** implemented in PR-46 (`pr/46-separator-themes`). Gates:
+  typecheck, unit 183/183, e2e 42/42. Version intentionally NOT bumped;
+  test zip rebuilt at 1.0.3.

@@ -36,7 +36,7 @@ describe('data export', () => {
 describe('data import', () => {
   const valid = JSON.stringify(
     buildExportPayload({
-      settings: { ...DEFAULT_SETTINGS, level: '10k', popoverLayout: 'compact' },
+      settings: { ...DEFAULT_SETTINGS, level: '10k', popoverLayout: 'compact', popoverTheme: 'dark' },
       readerPrefs: { theme: 'dark', fontFamily: 'sans', fontSize: 20, width: 'wide' },
       vocabulary: VOCAB,
     }),
@@ -52,6 +52,7 @@ describe('data import', () => {
     expect(result.vocabulary.serendipity?.examples?.[1]?.capturedAt).toBe(6);
     expect(result.settings?.level).toBe('10k');
     expect(result.settings?.popoverLayout).toBe('compact'); // SIP-016
+    expect(result.settings?.popoverTheme).toBe('dark'); // SIP-017
   });
 
   it('rejects non-JSON and foreign JSON', () => {

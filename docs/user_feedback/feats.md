@@ -226,3 +226,18 @@ Analysis and implementation live in [../sip_logs.md](../sip_logs.md).
 > window layout, such as combine verb/noun tags with definition, or
 > combine definition with example sentence, or scroll bar when needed,
 > etc.
+
+---
+
+## feat-2026-12-01-002 — period separator in compact senses; popover themes
+
+**Recorded:** 2026-12-01 13:34 +0800
+**Source:** user request (ZCode session — after testing SIP-016)
+**Status:** implemented — PR-46 (`pr/46-separator-themes`); see SIP-017
+
+**Raw request:**
+
+> seems good. but between definition and sample sentence, maybe "." is
+> better than "-". and maybe should also let popover window support
+> dark/light/sepia/system theme styles, user can make their choice in
+> settings.

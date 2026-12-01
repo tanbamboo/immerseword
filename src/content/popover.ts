@@ -35,100 +35,134 @@ export interface PopoverDeps {
 const STYLE = `
   :host { all: initial; }
   * { box-sizing: border-box; }
+  /* SIP-017: palette variables — light (default), sepia, dark; 'system'
+     re-evaluates with the OS scheme via the media query at the bottom. */
   .card {
     position: fixed; z-index: 2147483647;
     width: 480px; max-width: calc(100vw - 24px);
     max-height: calc(100vh - 24px); overflow-y: auto; /* SIP-016: never exceed the viewport */
-    scrollbar-width: thin; scrollbar-color: #d9d4c8 transparent;
-    background: #fffdf8; color: #1f2933;
-    border: 1px solid #d9d4c8; border-radius: 12px;
+    scrollbar-width: thin; scrollbar-color: var(--iw-border) transparent;
+    background: var(--iw-bg); color: var(--iw-fg);
+    border: 1px solid var(--iw-border); border-radius: 12px;
     box-shadow: 0 12px 32px rgba(15, 23, 42, 0.18);
     font: 13px/1.5 system-ui, "Segoe UI", sans-serif;
     padding: 12px 14px;
+    --iw-bg: #fffdf8; --iw-bg2: #ffffff; --iw-fg: #1f2933;
+    --iw-muted: #616e7c; --iw-faint: #9aa5b1;
+    --iw-border: #d9d4c8; --iw-border2: #ece8df;
+    --iw-hover: #efece4;
+    --iw-accent: #4f46e5; --iw-accent-deep: #4338ca;
+    --iw-chip-bg: #eef2ff; --iw-link: #b45309; --iw-err: #b91c1c;
+  }
+  .card[data-theme="sepia"] {
+    --iw-bg: #f6efe1; --iw-bg2: #fffaf0; --iw-fg: #3f3832;
+    --iw-muted: #7a6f61; --iw-faint: #a3927c;
+    --iw-border: #d8cbb4; --iw-border2: #e9dec9;
+    --iw-hover: #eee4d0;
+    --iw-accent: #5b4bc4; --iw-accent-deep: #49389f;
+    --iw-chip-bg: #eae6f9; --iw-link: #a3540a; --iw-err: #b03a2e;
+  }
+  .card[data-theme="dark"] {
+    --iw-bg: #202836; --iw-bg2: #2a3444; --iw-fg: #e2e8f0;
+    --iw-muted: #9aa8bd; --iw-faint: #7c8aa0;
+    --iw-border: #3b4757; --iw-border2: #333f4f;
+    --iw-hover: #2c3950;
+    --iw-accent: #a5b4fc; --iw-accent-deep: #c7d2fe;
+    --iw-chip-bg: rgba(99, 102, 241, 0.18); --iw-link: #e0a458; --iw-err: #f87171;
+  }
+  @media (prefers-color-scheme: dark) {
+    .card[data-theme="system"] {
+      --iw-bg: #202836; --iw-bg2: #2a3444; --iw-fg: #e2e8f0;
+      --iw-muted: #9aa8bd; --iw-faint: #7c8aa0;
+      --iw-border: #3b4757; --iw-border2: #333f4f;
+      --iw-hover: #2c3950;
+      --iw-accent: #a5b4fc; --iw-accent-deep: #c7d2fe;
+      --iw-chip-bg: rgba(99, 102, 241, 0.18); --iw-link: #e0a458; --iw-err: #f87171;
+    }
   }
   .head { display: flex; align-items: baseline; gap: 8px; margin-bottom: 6px; }
   .lemma { font-size: 20px; font-weight: 700; }
-  .phon { color: #616e7c; font-size: 12px; }
+  .phon { color: var(--iw-muted); font-size: 12px; }
   .add {
     margin-left: 4px; flex: none; align-self: center;
     width: 20px; height: 20px; padding: 0; line-height: 1; font-size: 14px;
     display: inline-flex; align-items: center; justify-content: center;
-    border: 1px solid #d9d4c8; background: #fff; color: #4f46e5;
+    border: 1px solid var(--iw-border); background: var(--iw-bg2); color: var(--iw-accent);
     border-radius: 50%; cursor: pointer;
   }
-  .add:hover { background: #eef2ff; border-color: #4f46e5; }
+  .add:hover { background: var(--iw-chip-bg); border-color: var(--iw-accent); }
   .add.done { color: #059669; border-color: #059669; background: #ecfdf5; }
   .close {
     margin-left: auto; border: 0; background: transparent; cursor: pointer;
     font-size: 15px; color: #616e7c; padding: 2px 6px; border-radius: 6px;
   }
-  .close:hover { background: #efece4; }
+  .close:hover { background: var(--iw-hover); }
   .sense { margin: 8px 0; }
   .card.compact .sense { margin: 4px 0; }
   .card.compact .def { display: inline; margin: 0; }
   .card.compact .def .pos { margin-right: 6px; }
-  .card.compact .ex-inline { color: #616e7c; font-style: italic; }
+  .card.compact .ex-inline { color: var(--iw-muted); font-style: italic; }
   .pos {
     display: inline-block; font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.05em;
-    color: #4f46e5; background: #eef2ff; border-radius: 4px; padding: 1px 5px; margin-right: 6px;
+    color: var(--iw-accent); background: var(--iw-chip-bg); border-radius: 4px; padding: 1px 5px; margin-right: 6px;
   }
   .def { margin: 3px 0 0; }
-  .ex { margin: 2px 0 0; color: #616e7c; font-style: italic; }
+  .ex { margin: 2px 0 0; color: var(--iw-muted); font-style: italic; }
   .status-row { display: flex; gap: 6px; margin-top: 10px; border-top: 1px solid #ece8df; padding-top: 10px; }
   .status-row button {
-    flex: 1; border: 1px solid #d9d4c8; background: #fff; cursor: pointer;
-    padding: 5px 0; border-radius: 8px; font-size: 12px; color: #333;
+    flex: 1; border: 1px solid var(--iw-border); background: var(--iw-bg2); cursor: pointer;
+    padding: 5px 0; border-radius: 8px; font-size: 12px; color: var(--iw-fg);
   }
-  .status-row button:hover { background: #f4f1ea; }
+  .status-row button:hover { background: var(--iw-hover); }
   .status-row button.active { border-color: #4f46e5; background: #eef2ff; color: #4f46e5; font-weight: 600; }
   .status-row button[data-status="known"].active { border-color: #059669; background: #ecfdf5; color: #047857; }
   .status-row button[data-status="learning"].active { border-color: #0284c7; background: #f0f9ff; color: #0369a1; }
   .status-row button[data-status="unknown"].active { border-color: #d97706; background: #fffbeb; color: #b45309; }
   .status-row button[data-status="ignored"].active { border-color: #6b7280; background: #f3f4f6; color: #4b5563; }
-  .state { color: #616e7c; padding: 8px 0; text-align: center; }
-  .state.err { color: #b91c1c; }
-  .src { font-size: 10.5px; color: #9aa5b1; margin-top: 8px; text-align: right; }
-  .met { margin-top: 10px; border-top: 1px dashed #ece8df; padding-top: 8px; }
+  .state { color: var(--iw-muted); padding: 8px 0; text-align: center; }
+  .state.err { color: var(--iw-err); }
+  .src { font-size: 10.5px; color: var(--iw-faint); margin-top: 8px; text-align: right; }
+  .met { margin-top: 10px; border-top: 1px dashed var(--iw-border2); padding-top: 8px; }
   .met-h {
     font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.05em;
-    color: #9aa5b1;
+    color: var(--iw-faint);
   }
   .met .ex { margin: 5px 0 0; }
   .met .ex mark { background: #fde68a; color: inherit; font-style: italic; border-radius: 2px; padding: 0 1px; }
-  .met-src { font-size: 10.5px; color: #9aa5b1; margin: 1px 0 0; }
+  .met-src { font-size: 10.5px; color: var(--iw-faint); margin: 1px 0 0; }
   .syn { margin-top: 10px; }
   .syn-h { font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.05em; color: #9aa5b1; }
   /* SIP-006: plain inline words — no tag chrome; hover underlines (layout-stable). */
   .syn-w {
     display: inline; margin: 0; padding: 0;
     border: 0; background: none; border-radius: 0;
-    font: inherit; font-size: 12.5px; color: #4338ca; cursor: pointer;
+    font: inherit; font-size: 12.5px; color: var(--iw-accent-deep); cursor: pointer;
   }
-  .syn-w::after { content: ", "; color: #616e7c; }
+  .syn-w::after { content: ", "; color: var(--iw-muted); }
   .syn-w:last-child::after { content: ""; }
-  .syn-w:hover { text-decoration: underline; color: #4f46e5; }
+  .syn-w:hover { text-decoration: underline; color: var(--iw-accent); }
   /* SIP-007: tappable definition words — dotted like page candidate marks. */
   .def-w {
     display: inline; margin: 0; padding: 0;
     border: 0; background: none; font: inherit; color: inherit;
-    cursor: pointer; text-decoration: underline dotted #b45309;
+    cursor: pointer; text-decoration: underline dotted var(--iw-link);
     text-decoration-thickness: 1px; text-underline-offset: 2px;
   }
-  .def-w:hover { text-decoration-style: solid; color: #4f46e5; }
+  .def-w:hover { text-decoration-style: solid; color: var(--iw-accent); }
   /* SIP-008: stacked navigation — Back returns to the entry underneath. */
   .back {
     flex: none; align-self: center; margin-right: 2px;
     border: 0; background: transparent; cursor: pointer;
-    font-size: 12px; color: #616e7c; padding: 2px 6px; border-radius: 6px;
+    font-size: 12px; color: var(--iw-muted); padding: 2px 6px; border-radius: 6px;
   }
-  .back:hover { background: #efece4; color: #1f2933; }
-  .learners { margin-top: 10px; border-top: 1px dashed #ece8df; padding-top: 8px; }
+  .back:hover { background: var(--iw-hover); color: var(--iw-fg); }
+  .learners { margin-top: 10px; border-top: 1px dashed var(--iw-border2); padding-top: 8px; }
   .learners-h {
     font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.05em;
-    color: #9aa5b1;
+    color: var(--iw-faint);
   }
   .learners-head { margin: 4px 0 0; font-weight: 700; font-size: 14px; }
-  .learners-head .phon { color: #616e7c; font-size: 12px; font-weight: 400; margin-left: 6px; }
+  .learners-head .phon { color: var(--iw-muted); font-size: 12px; font-weight: 400; margin-left: 6px; }
 `;
 
 const STATUS_LABELS: Array<[WordStatus, string]> = [
@@ -451,9 +485,13 @@ export function createPopover(deps: PopoverDeps) {
         pos.textContent = sense.partOfSpeech;
         para.append(pos);
       }
-      appendWithDefinitionLinks(para, sense.definition, headword);
+      // SIP-017: "definition. “example”" — normalize WordNet's
+      // trailing ;/, first, and only add a period when none ends the sense.
+      const defText = sense.definition.replace(/[;,]\s*$/, '').trimEnd();
+      appendWithDefinitionLinks(para, defText, headword);
       if (sense.example) {
-        para.append(' — ');
+        if (!/[.!?…["']$/.test(defText)) para.append('.');
+        para.append(' ');
         const ex = document.createElement('span');
         ex.className = 'ex-inline';
         ex.append('\u201C');
@@ -708,6 +746,12 @@ export function createPopover(deps: PopoverDeps) {
     layout = mode;
   }
 
+  /** SIP-017: palette — a live attribute flip, no re-render needed. */
+  function setTheme(theme: 'light' | 'sepia' | 'dark' | 'system'): void {
+    if (theme === 'light') delete card.dataset.theme;
+    else card.dataset.theme = theme;
+  }
+
   function onDocClick(event: Event): void {
     if (!isOpen()) return;
     const path = event.composedPath();
@@ -731,6 +775,7 @@ export function createPopover(deps: PopoverDeps) {
     isOpen,
     setWidth,
     setLayout,
+    setTheme,
     /** Test seam: the shadow card element. */
     _card: card,
   };
