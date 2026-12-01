@@ -191,6 +191,7 @@ async function init(): Promise<void> {
   });
   popoverRef = popover;
   popover.setWidth(currentSettings.popoverWidth);
+  popover.setLayout(currentSettings.popoverLayout);
 
   // Immersive reader (ADR-0006): on-demand overlay, tagging re-scans the
   // extracted article inside the shadow root.
@@ -322,6 +323,11 @@ function applyPopoverWidthSetting(settings: IwSettings): void {
   popoverRef?.setWidth(settings.popoverWidth);
 }
 
+/** Popover sense layout (SIP-016): applies to the next render. */
+function applyPopoverLayoutSetting(settings: IwSettings): void {
+  popoverRef?.setLayout(settings.popoverLayout);
+}
+
 chrome.storage.onChanged.addListener((changes, area) => {
   if (area !== 'sync' || !changes['iw:settings'] || !tagger) return;
   const next = { ...DEFAULT_SETTINGS, ...(changes['iw:settings'].newValue as Partial<IwSettings>) };
@@ -332,6 +338,7 @@ chrome.storage.onChanged.addListener((changes, area) => {
   applyP1MarksSetting(next);
   applyTagStyleSetting(next);
   applyPopoverWidthSetting(next);
+  applyPopoverLayoutSetting(next);
   if (levelChanged || densityChanged) {
     tagger.untag();
     if (next.taggingEnabled) void tagger.scan(document.body);

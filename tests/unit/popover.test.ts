@@ -581,3 +581,79 @@ describe("Learner's section, simultaneous with sources (SIP-015)", () => {
     popover.close();
   });
 });
+
+describe('popover layout modes (SIP-016)', () => {
+  const SENSES_ENTRY: DictionaryEntry = {
+    lemma: 'observe',
+    senses: [
+      {
+        partOfSpeech: 'verb',
+        definition: 'discover or determine the existence of something',
+        example: 'she observed a change',
+      },
+    ],
+  };
+
+  it('cozy (default): POS chip, definition paragraph, example paragraph separate', async () => {
+    const popover = createPopover({
+      lookup: async () => ({ entry: SENSES_ENTRY, source: 'core' }),
+      vocab: createVocabStore(fakeStorage()),
+    });
+    await popover.openFor(null, 'observe');
+    const sense = popover._card.querySelector('.sense') as HTMLElement;
+    expect(sense.querySelector('.pos')?.textContent).toBe('verb');
+    expect(popover._card.querySelector('.def')?.textContent).toContain('discover or determine');
+    expect(popover._card.querySelector('.ex')?.textContent).toContain('she observed a change');
+    expect(popover._card.querySelector('.ex-inline')).toBeNull();
+    expect(popover._card.classList.contains('compact')).toBe(false);
+    popover.close();
+  });
+
+  it('compact: POS inline in the definition paragraph, example joined with an em dash', async () => {
+    const popover = createPopover({
+      lookup: async () => ({ entry: SENSES_ENTRY, source: 'core' }),
+      vocab: createVocabStore(fakeStorage()),
+    });
+    popover.setLayout('compact');
+    await popover.openFor(null, 'observe');
+    expect(popover._card.classList.contains('compact')).toBe(true);
+    const para = popover._card.querySelector('.def') as HTMLElement;
+    expect(para.querySelector('.pos')?.textContent).toBe('verb'); // inline POS
+    expect(para.textContent).toContain('discover or determine');
+    expect(para.textContent).toContain('—');
+    expect(para.querySelector('.ex-inline')?.textContent).toContain('she observed a change');
+    expect(popover._card.querySelector('.sense > .ex')).toBeNull(); // no separate example paragraph
+    popover.close();
+  });
+
+  it('compact also applies to the Learner\u2019s section senses', async () => {
+    const mw: DictionaryEntry = {
+      lemma: 'observe',
+      senses: [{ partOfSpeech: 'verb', definition: 'to watch and listen carefully', example: 'Observe what happens.' }],
+    };
+    const popover = createPopover({
+      lookup: async () => ({ entry: SENSES_ENTRY, source: 'core' }),
+      lookupLearners: async () => ({ entry: mw }),
+      vocab: createVocabStore(fakeStorage()),
+    });
+    popover.setLayout('compact');
+    await popover.openFor(null, 'observe');
+    await vi.waitFor(() => {
+      expect(popover._card.querySelector('.learners .def .ex-inline')?.textContent).toContain('Observe what happens.');
+    });
+    popover.close();
+  });
+
+  it('setLayout affects the next render, not the open card', async () => {
+    const popover = createPopover({
+      lookup: async () => ({ entry: SENSES_ENTRY, source: 'core' }),
+      vocab: createVocabStore(fakeStorage()),
+    });
+    await popover.openFor(null, 'observe');
+    popover.setLayout('compact');
+    expect(popover._card.classList.contains('compact')).toBe(false); // still cozy
+    await popover.openFor(null, 'observe');
+    expect(popover._card.classList.contains('compact')).toBe(true);
+    popover.close();
+  });
+});

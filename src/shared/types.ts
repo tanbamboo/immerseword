@@ -126,6 +126,12 @@ export interface IwSettings {
   tagStyle: TagStyle;
   /** Popover card width in px. Default 480. */
   popoverWidth: PopoverWidth;
+  /**
+   * Popover sense rendering (SIP-016): 'cozy' — POS chip and example on
+   * their own lines (default); 'compact' — POS inline before the
+   * definition, example joined after an em dash.
+   */
+  popoverLayout: 'cozy' | 'compact';
 }
 
 export const DEFAULT_SETTINGS: IwSettings = {
@@ -136,4 +142,5 @@ export const DEFAULT_SETTINGS: IwSettings = {
   onlineFallback: true,
   tagStyle: 'underline',
   popoverWidth: 480,
+  popoverLayout: 'cozy',
 };

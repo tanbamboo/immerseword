@@ -684,3 +684,53 @@ PR merges. Append-only — never rewrite a merged proposal.
   duplicate-insertion bug is gone with the code path itself — the
   section now mounts in natural DOM order. Version intentionally NOT
   bumped; test zip rebuilt at 1.0.5.
+
+---
+
+## SIP-016 — popover layout: compact sense mode + viewport-bounded scrolling
+
+- **Requested:** 2026-12-01 (`feat-2026-12-01-001`)
+- **Motivation:** simultaneous dictionary sources (SIP-015) can stack
+  3 core senses + 3 learner's senses + synonyms + up to 3 "Recently
+  met" sentences — the card outgrows short viewports with no way to
+  cope.
+- **Scope:**
+  1. **Always on (no option)**: the card gets `max-height:
+     calc(100vh - 24px)` with internal vertical scrolling — a popover
+     may never exceed the viewport (position() already clamps).
+  2. **New setting `popoverLayout: 'cozy' | 'compact'`** (default
+     'cozy' = today's rendering). Compact combines, per sense: the POS
+     chip inline before the definition on one line, and the example
+     appended to the same paragraph after an em dash; tighter sense
+     margins. Applies to the main definition block AND the Learner's
+     section. Options-page select next to the width setting; applies to
+     the next popover (same semantics as popoverWidth).
+- **UX sketch (compact):**
+  ```
+  observe /əbˈzɜːrv/ ✕
+  [verb] to watch carefully — "Observe what happens."
+  [verb] discover or determine…
+  LEARNER'S · MERRIAM-WEBSTER
+  [verb] to watch and listen carefully — "Observe what happens."
+  Synonyms …
+  ```
+- **Technical approach:** shared `renderSenseBlock(container, sense,
+  {compact})` used by renderEntry and the learners fill; `setLayout()`
+  stores the mode, applied at render; `.card` max-height/overflow in
+  CSS (light scrollbar styling); dataio whitelist + options select +
+  sync-settings listener wiring (like popoverWidth).
+- **Test plan:** unit — compact: POS chip inside the definition
+  paragraph, example joined with " — ", cozy unchanged; both blocks
+  (main + learners) honor it; setLayout affects the next render. e2e —
+  flip the options select → storage round-trip. CSS itself untested per
+  the SIP-006 house rule.
+- **Risks / edge cases:** long definitions make compact lines wrap
+  anyway (fine — still saves the example line); scrolling shifts the
+  anchor math in position() — it already measures the rendered box, so
+  clamping holds.
+- **Docs:** PRD F2 + F6 rows.
+- **Outcome:** implemented in PR-45 (`pr/45-popover-layout`). Gates:
+  typecheck, unit 180/180, e2e 42/42. The sense-rendering refactor also
+  brought definition-word links (SIP-007) into the Learner's section,
+  which previously rendered plain text. Version intentionally NOT
+  bumped; test zip rebuilt at 1.0.3.

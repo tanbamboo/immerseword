@@ -210,3 +210,19 @@ Analysis and implementation live in [../sip_logs.md](../sip_logs.md).
 > but the "Learner's dictionary · Merriam-Webster" section is still in
 > the bottom. maybe you can display multi dictionary in the same time,
 > like Apple Dictionary App snapshot
+
+---
+
+## feat-2026-12-01-001 — popover layout options: compact senses + scrolling
+
+**Recorded:** 2026-12-01 10:27 +0800
+**Source:** user request (ZCode session)
+**Status:** implemented — PR-45 (`pr/45-popover-layout`); see SIP-016
+
+**Raw request:**
+
+> as now it support multi dictionaries, the popover window doesn't have
+> enough space. maybe we should give user more options about the popover
+> window layout, such as combine verb/noun tags with definition, or
+> combine definition with example sentence, or scroll bar when needed,
+> etc.

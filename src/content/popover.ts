@@ -5,7 +5,7 @@
  * in; the tagger's spans stay untouched light-DOM elements.
  */
 
-import type { DictionaryEntry, WordStatus } from '../shared/types';
+import type { DictionaryEntry, DictionarySense, WordStatus } from '../shared/types';
 import type { VocabEntry, VocabExample, VocabStore } from '../shared/vocab';
 import { extractSentence } from './sentence';
 
@@ -38,6 +38,8 @@ const STYLE = `
   .card {
     position: fixed; z-index: 2147483647;
     width: 480px; max-width: calc(100vw - 24px);
+    max-height: calc(100vh - 24px); overflow-y: auto; /* SIP-016: never exceed the viewport */
+    scrollbar-width: thin; scrollbar-color: #d9d4c8 transparent;
     background: #fffdf8; color: #1f2933;
     border: 1px solid #d9d4c8; border-radius: 12px;
     box-shadow: 0 12px 32px rgba(15, 23, 42, 0.18);
@@ -62,6 +64,10 @@ const STYLE = `
   }
   .close:hover { background: #efece4; }
   .sense { margin: 8px 0; }
+  .card.compact .sense { margin: 4px 0; }
+  .card.compact .def { display: inline; margin: 0; }
+  .card.compact .def .pos { margin-right: 6px; }
+  .card.compact .ex-inline { color: #616e7c; font-style: italic; }
   .pos {
     display: inline-block; font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.05em;
     color: #4f46e5; background: #eef2ff; border-radius: 4px; padding: 1px 5px; margin-right: 6px;
@@ -414,25 +420,7 @@ export function createPopover(deps: PopoverDeps) {
       }
       section.append(head);
       for (const sense of result.entry.senses.slice(0, 3)) {
-        const wrap = document.createElement('div');
-        wrap.className = 'sense';
-        if (sense.partOfSpeech) {
-          const pos = document.createElement('span');
-          pos.className = 'pos';
-          pos.textContent = sense.partOfSpeech;
-          wrap.append(pos);
-        }
-        const def = document.createElement('p');
-        def.className = 'def';
-        def.textContent = sense.definition;
-        wrap.append(def);
-        if (sense.example) {
-          const ex = document.createElement('p');
-          ex.className = 'ex';
-          ex.textContent = `“${sense.example}”`;
-          wrap.append(ex);
-        }
-        section.append(wrap);
+        renderSenseBlock(section, sense, result.entry.lemma);
       }
     } else if (result.reason === 'rejected') {
       state.textContent =
@@ -440,6 +428,61 @@ export function createPopover(deps: PopoverDeps) {
     } else {
       section.remove(); // miss or network hiccup: Apple-style, absent sources are hidden
     }
+  }
+
+  /** SIP-016: sense rendering mode, set from settings; applies at render. */
+  let layout: 'cozy' | 'compact' = 'cozy';
+
+  /**
+   * SIP-016: one sense, in both layouts. Cozy — POS chip, definition
+   * paragraph, example paragraph. Compact — one flowing paragraph:
+   * "[pos] definition — “example”". Definition-word links are
+   * preserved in both.
+   */
+  function renderSenseBlock(container: HTMLElement, sense: DictionarySense, headword: string): void {
+    const wrap = document.createElement('div');
+    wrap.className = 'sense';
+    if (layout === 'compact') {
+      const para = document.createElement('p');
+      para.className = 'def';
+      if (sense.partOfSpeech) {
+        const pos = document.createElement('span');
+        pos.className = 'pos';
+        pos.textContent = sense.partOfSpeech;
+        para.append(pos);
+      }
+      appendWithDefinitionLinks(para, sense.definition, headword);
+      if (sense.example) {
+        para.append(' — ');
+        const ex = document.createElement('span');
+        ex.className = 'ex-inline';
+        ex.append('\u201C');
+        appendWithDefinitionLinks(ex, sense.example, headword);
+        ex.append('\u201D');
+        para.append(ex);
+      }
+      wrap.append(para);
+    } else {
+      if (sense.partOfSpeech) {
+        const pos = document.createElement('span');
+        pos.className = 'pos';
+        pos.textContent = sense.partOfSpeech;
+        wrap.append(pos);
+      }
+      const def = document.createElement('p');
+      def.className = 'def';
+      appendWithDefinitionLinks(def, sense.definition, headword);
+      wrap.append(def);
+      if (sense.example) {
+        const ex = document.createElement('p');
+        ex.className = 'ex';
+        ex.append('\u201C');
+        appendWithDefinitionLinks(ex, sense.example, headword);
+        ex.append('\u201D');
+        wrap.append(ex);
+      }
+    }
+    container.append(wrap);
   }
 
   function renderEntry(lemma: string, entry: DictionaryEntry, source: string, vocabEntry?: VocabEntry): void {
@@ -454,29 +497,10 @@ export function createPopover(deps: PopoverDeps) {
       vocabEntry,
     };
     card.append(headRow(entry.lemma ?? lemma, entry.phonetic));
+    card.classList.toggle('compact', layout === 'compact');
 
     for (const sense of entry.senses.slice(0, 3)) {
-      const wrap = document.createElement('div');
-      wrap.className = 'sense';
-      if (sense.partOfSpeech) {
-        const pos = document.createElement('span');
-        pos.className = 'pos';
-        pos.textContent = sense.partOfSpeech;
-        wrap.append(pos);
-      }
-      const def = document.createElement('p');
-      def.className = 'def';
-      appendWithDefinitionLinks(def, sense.definition, entry.lemma ?? lemma);
-      wrap.append(def);
-      if (sense.example) {
-        const ex = document.createElement('p');
-        ex.className = 'ex';
-        ex.append('“');
-        appendWithDefinitionLinks(ex, sense.example, entry.lemma ?? lemma);
-        ex.append('”');
-        wrap.append(ex);
-      }
-      card.append(wrap);
+      renderSenseBlock(card, sense, entry.lemma ?? lemma);
     }
 
     // SIP-015: simultaneous sources — the Learner's section mounts below
@@ -679,6 +703,11 @@ export function createPopover(deps: PopoverDeps) {
     card.style.width = `${px}px`;
   }
 
+  /** SIP-016: sense layout mode for the next render (setting-driven). */
+  function setLayout(mode: 'cozy' | 'compact'): void {
+    layout = mode;
+  }
+
   function onDocClick(event: Event): void {
     if (!isOpen()) return;
     const path = event.composedPath();
@@ -701,6 +730,7 @@ export function createPopover(deps: PopoverDeps) {
     close: closePopover,
     isOpen,
     setWidth,
+    setLayout,
     /** Test seam: the shadow card element. */
     _card: card,
   };
