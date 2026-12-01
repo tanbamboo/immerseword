@@ -795,6 +795,7 @@ export const tests = [
       await withHarness(async ({ browser, baseUrl }) => {
         const page = await openArticle(browser, baseUrl);
         const watcher = watchPage(page, 'fixture');
+        await page.bringToFront(); // rAF-starvation guard (SIP-007 lesson)
 
         // "evening" is common (never tagged); the dblclick path is the only
         // way in. Reproduce a real double-click: word selection + detail 2.
@@ -817,7 +818,7 @@ export const tests = [
             document
               .getElementById('iw-popover-host')
               ?.shadowRoot?.querySelector('.card .status-row button') !== null,
-          { timeout: 10_000 },
+          { timeout: 10_000, polling: 500 },
         );
         assert.equal(
           await page.evaluate(
@@ -839,7 +840,7 @@ export const tests = [
             [...document.querySelectorAll('span.iw-word[data-lemma="even"]')].some(
               (s) => s.dataset.iwStatus === 'learning' && s.textContent === 'evening',
             ),
-          { timeout: 10_000 },
+          { timeout: 10_000, polling: 500 },
         );
         const info = await page.evaluate(() => {
           const span = [...document.querySelectorAll('span.iw-word[data-lemma="even"]')].find(
