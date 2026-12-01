@@ -117,7 +117,7 @@ Screenshots live in `store/screenshots/` (NEVER in `public/` — `scripts/build.
 | Location | No | No | — | No |
 | Web history | No | No | — | No |
 | User activity | No | No | — | No |
-| Website content | No | Only the single word the user taps, when it is missing from the bundled offline dictionary and online fallback is enabled: it is sent to api.dictionaryapi.dev as part of the lookup URL; optionally, words both sources could not answer go to api.dictionaryapi.com (Merriam-Webster Learner's) — only when the user pasted their own API key in settings | Monolingual definition lookup and (on tapping a 🔊 button) pronunciation audio playback from the same providers' media hosts | No (the dictionary APIs receive the word; nothing else) |
+| Website content | No | Only the single word the user taps, when it is missing from the bundled offline dictionary and online fallback is enabled: it is sent to api.dictionaryapi.dev as part of the lookup URL; optionally, words both sources could not answer go to api.dictionaryapi.com (Merriam-Webster Learner's) — only when the user pasted their own API key in settings | Monolingual definition lookup and (on tapping a 🔊 button, optional Merriam-Webster key required) pronunciation audio playback from Merriam-Webster's media host | No (the dictionary APIs receive the word; nothing else) |
 
 ### Data Use Certification
 

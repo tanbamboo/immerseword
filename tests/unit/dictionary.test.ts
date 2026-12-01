@@ -458,27 +458,16 @@ describe('pronunciation audio (SIP-018)', () => {
     expect(entry?.audio).toEqual(['https://media.merriam-webster.com/soundc11/q/qat0001.wav']);
   });
 
-  it('collects dev audio across entries, US first, https-only, capped at 2', () => {
+  it('collects NO dev audio: the media host 404s (SBFP-014, recorded 2026-12-01)', () => {
     const entry = normalizeApiEntry('hello', [
       {
         word: 'hello',
         phonetics: [
-          { text: '/həˈləʊ/', audio: 'https://api.dictionaryapi.dev/media/pronunciations/en/hello-gb.mp3' },
+          { text: '/həˈləʊ/', audio: 'https://api.dictionaryapi.dev/media/pronunciations/en/hello-uk.mp3' },
         ],
         meanings: [{ partOfSpeech: 'verb', definitions: [{ definition: 'to greet' }] }],
       },
-      {
-        word: 'hello',
-        phonetics: [
-          { text: '/həˈloʊ/', audio: 'https://api.dictionaryapi.dev/media/pronunciations/en/hello-us.mp3' },
-          { audio: 'http://insecure.example/x.mp3' }, // dropped: not https
-          { text: '' }, // no audio
-        ],
-      },
     ]);
-    expect(entry?.audio).toEqual([
-      'https://api.dictionaryapi.dev/media/pronunciations/en/hello-us.mp3',
-      'https://api.dictionaryapi.dev/media/pronunciations/en/hello-gb.mp3',
-    ]);
+    expect(entry?.audio).toBeUndefined(); // dead host — dead buttons are worse than none
   });
 });

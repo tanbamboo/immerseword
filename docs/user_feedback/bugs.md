@@ -210,3 +210,17 @@ report's arrival time in session.)*
 > https://www.dictionaryapi.com/products/api-learners-dictionary.
 > and never automatically bump version number. I will tell you to bump
 > version number manually after I tested the zip.
+
+---
+
+## bug-2026-12-01-004 — dictionaryapi.dev audio never plays; accent labels inconsistent
+
+**Recorded:** 2026-12-01 14:58 +0800
+**Source:** user report (ZCode session — MW audio confirmed working)
+**Status:** fixed — PR-49 (`pr/49-dev-audio-dead`); see SBFP-014
+
+**Raw report:**
+
+> audio from Merriam-Webster Learner's Dictionary works, but from
+> dictionaryapi.dev doesn't work. and please always show the pronounce
+> accent US or UK in the button.

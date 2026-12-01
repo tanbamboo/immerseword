@@ -245,10 +245,9 @@ export function createPopover(deps: PopoverDeps) {
   /** SIP-018: one audio element, reused — a new click stops the previous. */
   let audioEl: HTMLAudioElement | null = null;
 
+  /** SBFP-014: total labeling — UK patterns, else US (MW and unknowns). */
   function accentLabel(url: string): string {
-    if (/-(uk|gb)\b|-uk\.|-gb\./i.test(url)) return '🔊 UK';
-    if (/-us\b|-us\./i.test(url)) return '🔊 US';
-    return '🔊';
+    return /[-_](uk|gb)\b|[-_](uk|gb)[._]/i.test(url) ? '🔊 UK' : '🔊 US';
   }
 
   function audioButtons(urls: string[]): HTMLElement[] {

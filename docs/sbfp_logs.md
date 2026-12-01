@@ -620,3 +620,36 @@ merges. Append-only — never rewrite a merged proposal.
   `ipa ?? mw` per the official sample. Version intentionally NOT
   bumped — maintainer-directed bumps only (AGENTS.md); the test zip
   remains 1.0.5.
+
+---
+
+## SBFP-014 — dev media host dead (404s); accent labels must always render
+
+- **Reported:** 2026-12-01 (`bug-2026-12-01-004`)
+- **Symptom:** MW audio buttons play; dictionaryapi.dev ones never do.
+  Bare 🔊 buttons appear when the accent can't be inferred.
+- **Root cause (recorded live evidence, 2026-12-01):** the URLs the dev
+  API returns (`api.dictionaryapi.dev/media/pronunciations/en/<word>-<cc>.mp3`)
+  do not serve — HTTP 403 for non-browser agents and **404 with browser
+  headers** across probed files (hello-uk, hello-au, water-us, water-uk,
+  serendipity-us). The provider's media host is dead while the API keeps
+  returning the links. Not fixable client-side.
+- **Fix:** stop collecting dev audio (dead buttons are worse than none);
+  pronunciation audio comes from Merriam-Webster only (US). Accent
+  labeling becomes total: UK patterns (-uk/-gb/_gb_) → "🔊 UK",
+  everything else (incl. MW and unknown URLs) → "🔊 US" — a button
+  without an accent no longer renders. UK audio returns when a live
+  source exists (candidates: a future provider or bundled Wikimedia
+  files — out of scope).
+- **Verification plan:** unit — dev normalizer collects no audio
+  (documents the dead host); MW URL→button label "🔊 US"; -uk URL →
+  "🔊 UK"; unknown URL → "🔊 US". Gates green.
+- **Risks / edge cases:** if the provider revives its media host,
+  re-enabling collection is a one-block revert (noted here).
+- **Outcome:** fixed in PR-49 (`pr/49-dev-audio-dead`). Gates: typecheck,
+  unit 187/187, e2e 42/42 twice consecutively. Diagnosing this PR's gate
+  runs also surfaced a persistently flaky spec (dblclick-classify,
+  bug-2026-11-12-001): its waitForFunction waits used default rAF polling
+  on a possibly-backgrounded tab — the documented SIP-007 lesson —
+  stabilized with interval polling + bringToFront (5/5 standalone, 2×
+  full-suite green). Version NOT bumped; test zip at 1.0.4.

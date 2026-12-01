@@ -308,17 +308,9 @@ export function normalizeApiEntry(lemma: string, body: unknown): DictionaryEntry
   if (phonetic) entry.phonetic = phonetic;
   const syns = cleanSynonyms(rawSyns, lemma);
   if (syns.length > 0) entry.synonyms = syns;
-  // SIP-018: audio URLs live across ALL entries (US/UK variants) —
-  // https-only, deduped, US first when the filename says so.
-  const audio = [
-    ...new Set(
-      (body as Array<{ phonetics?: Array<{ audio?: string }> }>)
-        .flatMap((e) => e.phonetics ?? [])
-        .map((p) => p.audio ?? '')
-        .filter((u) => u.startsWith('https://')),
-    ),
-  ].sort((a, b) => Number(b.includes('-us')) - Number(a.includes('-us')));
-  if (audio.length > 0) entry.audio = audio.slice(0, 2);
+  // SBFP-014: the provider's media host returns 404 for the URLs it
+  // lists (recorded 2026-12-01) — dev audio is not collected; buttons
+  // would be dead. Re-enable this block if the host revives.
   return entry;
 }
 

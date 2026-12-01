@@ -708,12 +708,12 @@ describe('pronunciation audio buttons (SIP-018)', () => {
     phonetic: '/həˈloʊ/',
     senses: [{ partOfSpeech: 'verb', definition: 'to greet' }],
     audio: [
-      'https://api.dictionaryapi.dev/media/pronunciations/en/hello-us.mp3',
-      'https://api.dictionaryapi.dev/media/pronunciations/en/hello-gb.mp3',
+      'https://media.merriam-webster.com/soundc11/h/hello001.wav',
+      'https://api.dictionaryapi.dev/media/pronunciations/en/hello-uk.mp3',
     ],
   };
 
-  it('renders US and UK buttons beside the headword; none without audio', async () => {
+  it('always shows the accent: US for MW/unknown, UK for uk/gb URLs (SBFP-014)', async () => {
     const popover = createPopover({
       lookup: async () => ({ entry: AUDIO_ENTRY, source: 'api' }),
       vocab: createVocabStore(fakeStorage()),
