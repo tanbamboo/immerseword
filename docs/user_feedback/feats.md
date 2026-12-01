@@ -241,3 +241,17 @@ Analysis and implementation live in [../sip_logs.md](../sip_logs.md).
 > better than "-". and maybe should also let popover window support
 > dark/light/sepia/system theme styles, user can make their choice in
 > settings.
+
+---
+
+## feat-2026-12-01-003 — pronunciation audio (US/UK) in the popover
+
+**Recorded:** 2026-12-01 14:17 +0800
+**Source:** user request (ZCode session)
+**Status:** implemented — PR-48 (`pr/48-pronounce-audio`); see SIP-018
+
+**Raw request:**
+
+> does any of the dictionaries we used support word pronounce audio,
+> especially UK/US native speaker pronounce audio? that's a really
+> great feature for user.

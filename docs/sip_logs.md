@@ -769,3 +769,42 @@ PR merges. Append-only — never rewrite a merged proposal.
 - **Outcome:** implemented in PR-46 (`pr/46-separator-themes`). Gates:
   typecheck, unit 183/183, e2e 42/42. Version intentionally NOT bumped;
   test zip rebuilt at 1.0.3.
+
+---
+
+## SIP-018 — pronunciation audio in the popover (US/UK buttons)
+
+- **Requested:** 2026-12-01 (`feat-2026-12-01-003`)
+- **Survey (vendor-verified, per the AGENTS.md documentation rule):**
+  - **Merriam-Webster Learner's**: native-speaker US recordings; the
+    JSON docs define the audio URL construction —
+    `https://media.merriam-webster.com/soundc11/<subdir>/<file>.wav`
+    where subdir = first letter of the audio filename, except names
+    starting with "bix" → `bix`, "gg" → `gg`, digit/punctuation →
+    `number`; filenames may contain spaces (URL-encoded).
+  - **dictionaryapi.dev**: entries carry direct `phonetics[].audio`
+    URLs (CDN mp3s; often US and UK variants across entries).
+  - **WordNet offline core**: no audio.
+- **Scope:** `DictionaryEntry.audio?: string[]`; both online normalizers
+  collect URLs (MW builds them per the documented rule; dev gathers
+  `phonetics[].audio` across ALL entries, not just the first); the
+  popover renders a small 🔊 button per URL (≤2) beside the headword —
+  labeled **US / UK** when the URL or source implies the accent — and
+  in the Learner's section head; clicking plays via a media element
+  (no extra permissions or CORS needed for playback). Cache version
+  bumped (dictCache2 → dictCache3) so pre-audio cached entries regain
+  audio. Privacy docs disclose the two media hosts.
+- **Test plan:** unit — MW URL construction (first-letter, bix, gg,
+  number, space-encoding) from doc-verified fixtures; dev collection
+  across entries; popover buttons + accent labels + no-audio hidden;
+  playback via stubbed Audio. e2e — no new case (network); gates green.
+- **Risks / edge cases:** audio availability tracks the online tiers
+  (offline-only users see no buttons — correct); a failed play is
+  silent (network); MW audio is US-only (the free API supplies UK when
+  available — labels say so honestly); hotlinking MW media is the
+  documented client pattern for API users.
+- **Docs:** PRD F2 bullet; PRIVACY.md media hosts; data-use table.
+- **Outcome:** implemented in PR-48 (`pr/48-pronounce-audio`). Gates:
+  typecheck, unit 187/187, e2e 42/42 (one known-flaky spec re-run
+  clean). Version NOT bumped — test zip at 1.0.4; if 1.0.4 is already
+  uploaded to the store, say the word and this ships as 1.0.5.

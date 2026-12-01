@@ -97,6 +97,8 @@ export interface DictionaryEntry {
   senses: DictionarySense[];
   /** ≤8 same-synset words (SIP-005); absent when neither source has any. */
   synonyms?: string[];
+  /** Playable pronunciation URLs (SIP-018), US first when known. */
+  audio?: string[];
 }
 
 export interface DictionarySense {

@@ -156,6 +156,16 @@ const STYLE = `
     font-size: 12px; color: var(--iw-muted); padding: 2px 6px; border-radius: 6px;
   }
   .back:hover { background: var(--iw-hover); color: var(--iw-fg); }
+  /* SIP-018: pronunciation audio. */
+  .audio-btn {
+    flex: none; align-self: center; margin-left: 2px;
+    border: 1px solid var(--iw-border); background: var(--iw-bg2);
+    color: var(--iw-accent); border-radius: 999px;
+    font: 600 10px/1 system-ui, "Segoe UI", sans-serif; letter-spacing: 0.02em;
+    padding: 3px 8px; cursor: pointer;
+  }
+  .audio-btn:hover { border-color: var(--iw-accent); background: var(--iw-chip-bg); }
+  .audio-btn.playing { background: var(--iw-chip-bg); border-color: var(--iw-accent); }
   .learners { margin-top: 10px; border-top: 1px dashed var(--iw-border2); padding-top: 8px; }
   .learners-h {
     font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.05em;
@@ -232,8 +242,36 @@ export function createPopover(deps: PopoverDeps) {
     card.style.top = `${Math.max(8, y)}px`;
   }
 
+  /** SIP-018: one audio element, reused — a new click stops the previous. */
+  let audioEl: HTMLAudioElement | null = null;
+
+  function accentLabel(url: string): string {
+    if (/-(uk|gb)\b|-uk\.|-gb\./i.test(url)) return '🔊 UK';
+    if (/-us\b|-us\./i.test(url)) return '🔊 US';
+    return '🔊';
+  }
+
+  function audioButtons(urls: string[]): HTMLElement[] {
+    return urls.slice(0, 2).map((url) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'audio-btn';
+      btn.textContent = accentLabel(url);
+      btn.title = `Play pronunciation (${url.includes('merriam-webster') ? 'US, Merriam-Webster' : accentLabel(url).includes('UK') ? 'UK' : 'US'})`;
+      btn.addEventListener('click', () => {
+        audioEl?.pause();
+        audioEl = new Audio(url);
+        btn.classList.add('playing');
+        audioEl.addEventListener('ended', () => btn.classList.remove('playing'));
+        audioEl.addEventListener('error', () => btn.classList.remove('playing'));
+        void audioEl.play().catch(() => btn.classList.remove('playing'));
+      });
+      return btn;
+    });
+  }
+
   /** Head row: optional Back (SIP-008), lemma, phonetic, the SIP-003 "+" recorder, close. */
-  function headRow(displayLemma: string, phonetic?: string): HTMLElement {
+  function headRow(displayLemma: string, phonetic?: string, audioUrls?: string[]): HTMLElement {
     const head = document.createElement('div');
     head.className = 'head';
     if (navStack.length > 0) {
@@ -255,6 +293,8 @@ export function createPopover(deps: PopoverDeps) {
       phon.textContent = phonetic;
       head.append(phon);
     }
+    // SIP-018: pronunciation buttons ride with the entry's audio list.
+    if (audioUrls) head.append(...audioButtons(audioUrls));
     if (currentAnchor) head.append(addButton()); // after the IPA when shown (SIP-004)
     const close = document.createElement('button');
     close.className = 'close';
@@ -452,6 +492,7 @@ export function createPopover(deps: PopoverDeps) {
         phon.textContent = result.entry.phonetic;
         head.append(phon);
       }
+      if (result.entry.audio?.length) head.append(...audioButtons(result.entry.audio));
       section.append(head);
       for (const sense of result.entry.senses.slice(0, 3)) {
         renderSenseBlock(section, sense, result.entry.lemma);
@@ -534,7 +575,7 @@ export function createPopover(deps: PopoverDeps) {
       source,
       vocabEntry,
     };
-    card.append(headRow(entry.lemma ?? lemma, entry.phonetic));
+    card.append(headRow(entry.lemma ?? lemma, entry.phonetic, entry.audio));
     card.classList.toggle('compact', layout === 'compact');
 
     for (const sense of entry.senses.slice(0, 3)) {

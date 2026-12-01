@@ -701,3 +701,71 @@ describe('compact separator + popover themes (SIP-017)', () => {
     popover.close();
   });
 });
+
+describe('pronunciation audio buttons (SIP-018)', () => {
+  const AUDIO_ENTRY: DictionaryEntry = {
+    lemma: 'hello',
+    phonetic: '/həˈloʊ/',
+    senses: [{ partOfSpeech: 'verb', definition: 'to greet' }],
+    audio: [
+      'https://api.dictionaryapi.dev/media/pronunciations/en/hello-us.mp3',
+      'https://api.dictionaryapi.dev/media/pronunciations/en/hello-gb.mp3',
+    ],
+  };
+
+  it('renders US and UK buttons beside the headword; none without audio', async () => {
+    const popover = createPopover({
+      lookup: async () => ({ entry: AUDIO_ENTRY, source: 'api' }),
+      vocab: createVocabStore(fakeStorage()),
+    });
+    await popover.openFor(null, 'hello');
+    const labels = [...popover._card.querySelectorAll('.head .audio-btn')].map((b) => b.textContent);
+    expect(labels).toEqual(['🔊 US', '🔊 UK']);
+    popover.close();
+
+    const bare = createPopover({
+      lookup: async () => ({ entry: ENTRY, source: 'core' }), // no audio field
+      vocab: createVocabStore(fakeStorage()),
+    });
+    await bare.openFor(null, 'observe');
+    expect(bare._card.querySelector('.audio-btn')).toBeNull();
+    bare.close();
+  });
+
+  it('clicking plays via a media element and stops the previous one', async () => {
+    const played: string[] = [];
+    const pauses: string[] = [];
+    class FakeAudio {
+      url: string;
+      constructor(url: string) {
+        this.url = url;
+      }
+      play() {
+        played.push(this.url);
+        return Promise.resolve();
+      }
+      pause() {
+        pauses.push(this.url);
+      }
+      addEventListener() {}
+    }
+    const origAudio = (globalThis as { Audio?: unknown }).Audio;
+    (globalThis as { Audio?: unknown }).Audio = FakeAudio;
+    try {
+      const popover = createPopover({
+        lookup: async () => ({ entry: AUDIO_ENTRY, source: 'api' }),
+        vocab: createVocabStore(fakeStorage()),
+      });
+      await popover.openFor(null, 'hello');
+      const buttons = [...popover._card.querySelectorAll<HTMLButtonElement>('.head .audio-btn')];
+      const urls = AUDIO_ENTRY.audio ?? [];
+      buttons[0]?.click();
+      buttons[1]?.click(); // second click pauses the first
+      expect(played).toEqual(urls);
+      expect(pauses).toEqual([urls[0]]);
+      popover.close();
+    } finally {
+      (globalThis as { Audio?: unknown }).Audio = origAudio;
+    }
+  });
+});

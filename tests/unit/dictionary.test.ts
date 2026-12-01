@@ -258,7 +258,7 @@ describe('dictionary cache — LRU pruning', () => {
     for (let i = 0; i < 2_050; i++) {
       await service.lookup(`w${i}q`); // 404 → negative cache entries
     }
-    const cache = storage.dump().get('iw:dictCache2') as Record<string, unknown>;
+    const cache = storage.dump().get('iw:dictCache3') as Record<string, unknown>;
     expect(Object.keys(cache).length).toBe(1_650); // 2050 − 400 pruned
     expect(cache['w0q']).toBeUndefined(); // oldest gone
     expect(cache['w2049q']).toBeDefined(); // newest kept
@@ -441,5 +441,44 @@ describe("on-demand lookupLearners (SIP-013)", () => {
     const nokey = makeService();
     expect((await nokey.service.lookupLearners('qat')).reason).toBe('nokey');
     expect(fetchCalls.filter((u) => u.includes('dictionaryapi.com')).length).toBeLessThan(3);
+  });
+});
+
+describe('pronunciation audio (SIP-018)', () => {
+  it('builds MW audio URLs per the documented subdirectory rules', async () => {
+    const { mwAudioUrl, normalizeMwLearnersEntry } = await import('../../src/background/dictionary');
+    expect(mwAudioUrl('apple001')).toBe('https://media.merriam-webster.com/soundc11/a/apple001.wav');
+    expect(mwAudioUrl('bixobject')).toBe('https://media.merriam-webster.com/soundc11/bix/bixobject.wav');
+    expect(mwAudioUrl('gg object')).toBe('https://media.merriam-webster.com/soundc11/gg/gg%20object.wav');
+    expect(mwAudioUrl('00clock')).toBe('https://media.merriam-webster.com/soundc11/number/00clock.wav');
+
+    const entry = normalizeMwLearnersEntry('qat', [
+      { ...MW_LEARNERS_FIXTURE[0], hwi: { hw: 'qat', prs: [{ ipa: 'ˈkɑːt', sound: { audio: 'qat0001' } }] } },
+    ]);
+    expect(entry?.audio).toEqual(['https://media.merriam-webster.com/soundc11/q/qat0001.wav']);
+  });
+
+  it('collects dev audio across entries, US first, https-only, capped at 2', () => {
+    const entry = normalizeApiEntry('hello', [
+      {
+        word: 'hello',
+        phonetics: [
+          { text: '/həˈləʊ/', audio: 'https://api.dictionaryapi.dev/media/pronunciations/en/hello-gb.mp3' },
+        ],
+        meanings: [{ partOfSpeech: 'verb', definitions: [{ definition: 'to greet' }] }],
+      },
+      {
+        word: 'hello',
+        phonetics: [
+          { text: '/həˈloʊ/', audio: 'https://api.dictionaryapi.dev/media/pronunciations/en/hello-us.mp3' },
+          { audio: 'http://insecure.example/x.mp3' }, // dropped: not https
+          { text: '' }, // no audio
+        ],
+      },
+    ]);
+    expect(entry?.audio).toEqual([
+      'https://api.dictionaryapi.dev/media/pronunciations/en/hello-us.mp3',
+      'https://api.dictionaryapi.dev/media/pronunciations/en/hello-gb.mp3',
+    ]);
   });
 });
