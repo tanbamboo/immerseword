@@ -308,9 +308,29 @@ export function normalizeApiEntry(lemma: string, body: unknown): DictionaryEntry
   if (phonetic) entry.phonetic = phonetic;
   const syns = cleanSynonyms(rawSyns, lemma);
   if (syns.length > 0) entry.synonyms = syns;
-  // SBFP-014: the provider's media host returns 404 for the URLs it
-  // lists (recorded 2026-12-01) — dev audio is not collected; buttons
-  // would be dead. Re-enable this block if the host revives.
+  // SBFP-014 refinement: the API's DOCUMENTED audio format is
+  // protocol-relative gstatic URLs (e.g. //ssl.gstatic.com/…/hello--_gb_1.mp3
+  // — verified live, 200 audio/mpeg); collect those (normalized to
+  // https). Its newer self-hosted media paths
+  // (api.dictionaryapi.dev/media/…) return 404 (recorded 2026-12-01) —
+  // filtered out; dead buttons are worse than none.
+  const normalizeAudioUrl = (u: string): string => {
+    let url = u.trim();
+    if (url.startsWith('//')) url = `https:${url}`;
+    if (url.startsWith('http://')) url = `https://${url.slice('http://'.length)}`;
+    return url;
+  };
+  const audio = [
+    ...new Set(
+      (body as Array<{ phonetics?: Array<{ audio?: string }> }>)
+        .flatMap((e) => e.phonetics ?? [])
+        .map((p) => (p.audio ?? '').trim())
+        .filter((u) => u.length > 0)
+        .map(normalizeAudioUrl)
+        .filter((u) => u.startsWith('https://') && !u.includes('api.dictionaryapi.dev/media/')),
+    ),
+  ].sort((a, b) => Number(/[-_]us[._-]/.test(b)) - Number(/[-_]us[._-]/.test(a)));
+  if (audio.length > 0) entry.audio = audio.slice(0, 2);
   return entry;
 }
 

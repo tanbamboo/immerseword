@@ -96,12 +96,11 @@ pedagogically sound.
 
 - Click (or double-click any word, or select + right-click → "Look up with ImmerseWord") opens a popover:
   - headword, phonetic IPA (when available), part of speech
-  - **pronunciation audio** (SIP-018, SBFP-014): a 🔊 US button beside
-    the headword when the answering source carries audio — native
-    Merriam-Webster US recordings (the free API's media host serves 404s
-    for its listed URLs, recorded 2026-12-01, so its audio is not used;
-    the accent label always renders, UK returning when a live source
-    exists)
+  - **pronunciation audio** (SIP-018, SBFP-014): 🔊 US / 🔊 UK buttons
+    beside the headword when the answering source carries working audio —
+    native Merriam-Webster US recordings, plus the free API's documented
+    gstatic pronunciations (often UK and US); the API's dead self-hosted
+    media URLs are filtered (404s recorded 2026-12-01)
   - **"+" button** beside the headword records the current sentence as a personal
     example on demand (also recorded automatically at the Learning click)
   - numbered monolingual senses (up to 3), each with one example sentence when available

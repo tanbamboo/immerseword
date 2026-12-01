@@ -709,7 +709,7 @@ describe('pronunciation audio buttons (SIP-018)', () => {
     senses: [{ partOfSpeech: 'verb', definition: 'to greet' }],
     audio: [
       'https://media.merriam-webster.com/soundc11/h/hello001.wav',
-      'https://api.dictionaryapi.dev/media/pronunciations/en/hello-uk.mp3',
+      'https://ssl.gstatic.com/dictionary/static/sounds/20200429/hello--_gb_1.mp3',
     ],
   };
 

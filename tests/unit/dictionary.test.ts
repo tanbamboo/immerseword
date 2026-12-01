@@ -458,16 +458,29 @@ describe('pronunciation audio (SIP-018)', () => {
     expect(entry?.audio).toEqual(['https://media.merriam-webster.com/soundc11/q/qat0001.wav']);
   });
 
-  it('collects NO dev audio: the media host 404s (SBFP-014, recorded 2026-12-01)', () => {
+  it('collects documented gstatic audio (normalized); dead self-hosted paths filtered (SBFP-014)', () => {
+    // The documented response format (dictionaryapi.dev homepage example).
     const entry = normalizeApiEntry('hello', [
       {
         word: 'hello',
         phonetics: [
-          { text: '/həˈləʊ/', audio: 'https://api.dictionaryapi.dev/media/pronunciations/en/hello-uk.mp3' },
+          { text: 'həˈləʊ', audio: '//ssl.gstatic.com/dictionary/static/sounds/20200429/hello--_gb_1.mp3' },
+          { text: 'hɛˈləʊ' },
         ],
-        meanings: [{ partOfSpeech: 'verb', definitions: [{ definition: 'to greet' }] }],
+        meanings: [{ partOfSpeech: 'exclamation', definitions: [{ definition: 'used as a greeting' }] }],
+      },
+      {
+        word: 'hello',
+        phonetics: [
+          // newer self-hosted URLs 404 (recorded) — must be dropped
+          { audio: 'https://api.dictionaryapi.dev/media/pronunciations/en/hello-au.mp3' },
+          { audio: 'http://ssl.gstatic.com/dictionary/static/sounds/20200429/hello--_us_1.mp3' },
+        ],
       },
     ]);
-    expect(entry?.audio).toBeUndefined(); // dead host — dead buttons are worse than none
+    expect(entry?.audio).toEqual([
+      'https://ssl.gstatic.com/dictionary/static/sounds/20200429/hello--_us_1.mp3', // http upgraded, US first
+      'https://ssl.gstatic.com/dictionary/static/sounds/20200429/hello--_gb_1.mp3', // protocol-relative normalized
+    ]);
   });
 });
