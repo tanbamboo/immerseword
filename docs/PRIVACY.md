@@ -23,9 +23,10 @@ of Chrome's standard extension-settings sync — we have no access to it.
 ## Pronunciation audio
 
 When you tap a 🔊 pronunciation button, the audio file is fetched from
-Merriam-Webster's media host (`media.merriam-webster.com`, US
-recordings, requires the optional API key). Only the audio file is
-requested — no identifiers, nothing else.
+the dictionary that provided it: Merriam-Webster's media host
+(`media.merriam-webster.com`, US recordings, optional API key) or the
+Free Dictionary API's pronunciation CDN (`ssl.gstatic.com`). Only the
+audio file is requested — no identifiers, nothing else.
 
 ## The optional learner's dictionary
 

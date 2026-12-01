@@ -647,7 +647,20 @@ merges. Append-only — never rewrite a merged proposal.
 - **Risks / edge cases:** if the provider revives its media host,
   re-enabling collection is a one-block revert (noted here).
 - **Outcome:** fixed in PR-49 (`pr/49-dev-audio-dead`). Gates: typecheck,
-  unit 187/187, e2e 42/42 twice consecutively. Diagnosing this PR's gate
+  unit 187/187, e2e 42/42 twice consecutively.
+- **Addendum (same day, PR-50):** the reporter supplied the provider's
+  DOCUMENTED example response — audio as protocol-relative gstatic URLs
+  (`//ssl.gstatic.com/dictionary/static/sounds/20200429/hello--_gb_1.mp3`),
+  verified live here (200, audio/mpeg). The initial fix wrongly dropped
+  ALL dev audio: the API serves BOTH formats — documented gstatic URLs
+  (working) and newer self-hosted media paths (404, recorded above).
+  Refined: collect gstatic URLs (normalized `//`→`https://`,
+  `http://`→`https://`), filter only the dead
+  `api.dictionaryapi.dev/media/` paths. The "collects NO dev audio"
+  test became "collects documented gstatic audio; dead paths filtered",
+  built from the provider's own example payload. Lesson re-confirmed:
+  vendor documentation first — including when concluding something is
+  broken. Diagnosing this PR's gate
   runs also surfaced a persistently flaky spec (dblclick-classify,
   bug-2026-11-12-001): its waitForFunction waits used default rAF polling
   on a possibly-backgrounded tab — the documented SIP-007 lesson —
