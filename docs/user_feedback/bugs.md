@@ -224,3 +224,22 @@ report's arrival time in session.)*
 > audio from Merriam-Webster Learner's Dictionary works, but from
 > dictionaryapi.dev doesn't work. and please always show the pronounce
 > accent US or UK in the button.
+
+---
+
+## bug-2026-12-02-001 — Learner's definitions fused: MW's {bc} separator dropped
+
+**Recorded:** 2026-12-02 09:53 +0800
+**Source:** user report (ZCode session — verified; source identified as the Learner's section)
+**Status:** fixed — PR-51 (`pr/51-mw-bc-separator`); see SBFP-015
+
+**Raw report:**
+
+> when there are multi definitions, there should have ";" between these
+> definitions. for example, for word "colleague", the definition
+> displayed is "a person who works with you a fellow worker", I'm very
+> sure it's the combined of 2 definitions, and should be "a person who
+> works with you; a fellow worker". please verify it.
+>
+> (follow-up, identifying the source) it's from the "Learner's
+> dictionary · Merriam-Webster"

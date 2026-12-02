@@ -58,9 +58,9 @@ export interface FetchLike {
   }>;
 }
 
-// v3 (SIP-018): v2 entries predate pronunciation-audio fields — the bump
-// refreshes them on demand. (v2 itself orphans v1's poisoned negatives.)
-const CACHE_KEY = 'iw:dictCache3';
+// v4 (SBFP-015): v3 holds MW entries with fused glosses (the `{bc}`
+// separator was stripped) — the bump refreshes them on demand.
+const CACHE_KEY = 'iw:dictCache4';
 const CACHE_CAP = 2_000;
 const CACHE_PRUNE = 400; // dropped from the oldest end when cap is exceeded
 const NEGATIVE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
@@ -359,7 +359,23 @@ export function normalizeMwLearnersEntry(lemma: string, body: unknown): Dictiona
   };
   if (!first.def?.length) return null; // miss: MW suggests words as a string array
 
-  const clean = (text: string): string => text.replace(/\{[^}]*\}/g, ' ').replace(/\s+/g, ' ').trim();
+  /**
+   * SBFP-015: `{bc}` is MW's "bold colon". The FIRST one introduces the
+   * definition (drop it); each SUBSEQUENT one separates alternative
+   * glosses (→ "; "). Other `{…}` markers are inline emphasis and
+   * collapse to a space.
+   */
+  const clean = (text: string): string => {
+    let seenBc = false;
+    const withSeparators = text.replace(/\s*\{bc\}\s*/g, () => {
+      if (!seenBc) {
+        seenBc = true;
+        return ' ';
+      }
+      return '; '; // absorbs the spaces around the marker: "you {bc}a" → "you; a"
+    });
+    return withSeparators.replace(/\{[^}]*\}/g, ' ').replace(/\s+/g, ' ').trim();
+  };
 
   // Learner's pronunciations carry `ipa` (per the official sample);
   // `mw` covers the collegiate-style shape — accept either.
