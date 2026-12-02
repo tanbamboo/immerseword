@@ -666,3 +666,43 @@ merges. Append-only — never rewrite a merged proposal.
   on a possibly-backgrounded tab — the documented SIP-007 lesson —
   stabilized with interval polling + bringToFront (5/5 standalone, 2×
   full-suite green). Version NOT bumped; test zip at 1.0.4.
+
+---
+
+## SBFP-015 — Learner's glosses fused: MW's `{bc}` sense separator was stripped
+
+- **Reported:** 2026-12-02 (`bug-2026-12-02-001`)
+- **Symptom:** the Learner's section showed "a person who works with you
+  a fellow worker" for *colleague* — two glosses with no separator.
+- **Root cause (live response recorded via the user's key, 2026-12-02):**
+  MW's sense text is
+  `"{bc}a person who works with you {bc}a fellow worker "`.
+  `{bc}` is MW's "bold colon" marker: the FIRST one introduces the
+  definition; each SUBSEQUENT one separates alternative glosses.
+  `normalizeMwLearnersEntry` (SIP-012) replaced every `{…}` marker with
+  a space — correct for inline emphasis (`{it}`, `{wi}`) but wrong for
+  `{bc}`, which fused the glosses.
+- **First-diagnosis correction:** the offline core ("an associate that
+  one works with") and dictionaryapi.dev ("…; an associate.") both
+  keep their separators; the renderer preserves punctuation. The fused
+  text existed only in the MW section — the reporter's follow-up
+  identified the source after the initial three-source survey.
+- **Fix:** `{bc}` handled by position — the leading `{bc}` is dropped;
+  later ones become `; ` (gloss separator). Inline emphasis pairs
+  (`{it}`, `{wi}`, `{a_link}`, `{sx}`… ) still collapse to a space via
+  the generic marker strip. Applied to definitions and examples alike.
+- **Verification plan:** unit — the recorded colleague payload renders
+  "a person who works with you; a fellow worker"; leading-only `{bc}`
+  yields no leading punctuation; three-way gloss joins with "; ";
+  inline `{it}` emphasis still cleans up; the normalizer test fixture
+  gains a multi-gloss sense. Gates green.
+- **Risks / edge cases:** MW occasionally uses `{bc}` mid-sentence as a
+  true colon (e.g. "used to say…{bc}…") — such a spot would now read
+  "; " instead of ": "; rare, and still a visible separator (the bug's
+  opposite). `{/bc}` closing tags, if present, strip via the generic
+  rule.
+- **Outcome:** fixed in PR-51 (`pr/51-mw-bc-separator`). Gates:
+  typecheck, unit 191/191, e2e 42/42. Tests are built from the recorded
+  live payload (colleague: `{bc}a person who works with you {bc}a
+  fellow worker`). Cache bumped v3 → v4 so cached MW entries with fused
+  glosses refresh on demand. Version NOT bumped — test zip at 1.0.4.

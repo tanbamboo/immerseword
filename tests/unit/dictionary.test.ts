@@ -258,7 +258,7 @@ describe('dictionary cache — LRU pruning', () => {
     for (let i = 0; i < 2_050; i++) {
       await service.lookup(`w${i}q`); // 404 → negative cache entries
     }
-    const cache = storage.dump().get('iw:dictCache3') as Record<string, unknown>;
+    const cache = storage.dump().get('iw:dictCache4') as Record<string, unknown>;
     expect(Object.keys(cache).length).toBe(1_650); // 2050 − 400 pruned
     expect(cache['w0q']).toBeUndefined(); // oldest gone
     expect(cache['w2049q']).toBeDefined(); // newest kept
@@ -482,5 +482,72 @@ describe('pronunciation audio (SIP-018)', () => {
       'https://ssl.gstatic.com/dictionary/static/sounds/20200429/hello--_us_1.mp3', // http upgraded, US first
       'https://ssl.gstatic.com/dictionary/static/sounds/20200429/hello--_gb_1.mp3', // protocol-relative normalized
     ]);
+  });
+});
+
+describe("MW {bc} gloss separator (SBFP-015)", () => {
+  // Recorded live response shape for "colleague" (2026-12-02):
+  // text => "{bc}a person who works with you {bc}a fellow worker "
+  const mwSense = (text: string, example?: string) => [
+    {
+      meta: { id: 'colleague', src: 'learners' },
+      hwi: { hw: 'col*league', prs: [{ ipa: 'ˈkɑːˌliːɡ' }] },
+      fl: 'noun',
+      def: [
+        {
+          sseq: [
+            [
+              [
+                'sense',
+                {
+                  dt: [
+                    ['text', text],
+                    ...(example ? [['vis', [{ t: example }]]] : []),
+                  ],
+                },
+              ],
+            ],
+          ],
+        },
+      ],
+    },
+  ];
+
+  it('renders the recorded colleague gloss with "; " between the glosses', () => {
+    const entry = normalizeMwLearnersEntry(
+      'colleague',
+      mwSense('{bc}a person who works with you {bc}a fellow worker '),
+    );
+    expect(entry?.senses[0]?.definition).toBe('a person who works with you; a fellow worker');
+  });
+
+  it('a leading {bc} alone introduces the definition with no stray punctuation', () => {
+    const entry = normalizeMwLearnersEntry(
+      'apple',
+      mwSense('{bc}a round fruit with red, yellow, or green skin'),
+    );
+    expect(entry?.senses[0]?.definition).toBe('a round fruit with red, yellow, or green skin');
+    expect(entry?.senses[0]?.definition.startsWith(';')).toBe(false);
+  });
+
+  it('joins three glosses with "; " and keeps inline emphasis collapsed', () => {
+    const entry = normalizeMwLearnersEntry(
+      'colleague',
+      mwSense('{bc}one {bc}two {bc}three {it}emphasized{/it} end'),
+    );
+    expect(entry?.senses[0]?.definition).toBe('one; two; three emphasized end');
+  });
+
+  it('cleans the example sentence too (inline {it} emphasis)', () => {
+    const entry = normalizeMwLearnersEntry(
+      'colleague',
+      mwSense(
+        '{bc}a person who works with you {bc}a fellow worker ',
+        'A {it}colleague{/it} of mine will be speaking at the conference.',
+      ),
+    );
+    expect(entry?.senses[0]?.example).toBe(
+      'A colleague of mine will be speaking at the conference.',
+    );
   });
 });
