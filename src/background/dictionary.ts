@@ -58,9 +58,10 @@ export interface FetchLike {
   }>;
 }
 
-// v4 (SBFP-015): v3 holds MW entries with fused glosses (the `{bc}`
-// separator was stripped) — the bump refreshes them on demand.
-const CACHE_KEY = 'iw:dictCache4';
+// v5 (SBFP-016): v4 holds MW entries labeled with the looked-up word that
+// belong to a parent headword (derived forms, "affluence" → "affluent") —
+// the bump refreshes them on demand.
+const CACHE_KEY = 'iw:dictCache5';
 const CACHE_CAP = 2_000;
 const CACHE_PRUNE = 400; // dropped from the oldest end when cap is exceeded
 const NEGATIVE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
@@ -343,6 +344,12 @@ export function normalizeApiEntry(lemma: string, body: unknown): DictionaryEntry
  * `["pseq", [ …sense tuples… ]]`. `dt` items are tagged: `["text", …]`
  * is the definition, `["vis", [{ t }]]` the examples. Text may carry
  * `{bc}`/`{it}`/`{wi}` markup, which is stripped.
+ *
+ * SBFP-016: an entry answers every query listed in its `meta.stems`, so a
+ * derived word ("affluence") is answered with its PARENT's entry
+ * ("affluent", which files it as an undefined run-on `uros[].ure`). The
+ * entry is therefore located by id, and a query that is not the headword
+ * is reported through `formOf` instead of being labeled as the headword.
  */
 /** SIP-018: builds the audio URL per MW's documented rule. */
 export function mwAudioUrl(name: string): string {
@@ -350,56 +357,110 @@ export function mwAudioUrl(name: string): string {
   return `https://media.merriam-webster.com/soundc11/${subdir}/${encodeURIComponent(name)}.wav`;
 }
 
-export function normalizeMwLearnersEntry(lemma: string, body: unknown): DictionaryEntry | null {
-  if (!Array.isArray(body) || body.length === 0) return null;
-  const first = body[0] as {
-    hwi?: { hw?: string; prs?: Array<{ mw?: string; ipa?: string; sound?: { audio?: string } }> };
-    fl?: string;
-    def?: Array<{ sseq?: unknown[][] }>;
-  };
-  if (!first.def?.length) return null; // miss: MW suggests words as a string array
+/** One element of a Learner's response array — only the members read here. */
+interface MwPr {
+  ipa?: string;
+  mw?: string;
+  sound?: { audio?: string };
+}
+interface MwSseqGroup {
+  sseq?: unknown[][];
+}
+interface MwInflection {
+  if?: string;
+  il?: string;
+  prs?: MwPr[];
+}
+interface MwUro {
+  ure?: string;
+  fl?: string;
+  gram?: string;
+  prs?: MwPr[];
+}
+interface MwEntry {
+  meta?: { id?: string; stems?: string[] };
+  hwi?: { hw?: string; prs?: MwPr[] };
+  fl?: string;
+  /** Inflections (JSON reference §2.8): `if` is the form, `il` its label. */
+  ins?: MwInflection[];
+  /** Variant spellings (§2.5) and alternate headwords (§2.4). */
+  vrs?: Array<{ va?: string; prs?: MwPr[] }>;
+  ahws?: Array<{ hw?: string; prs?: MwPr[] }>;
+  def?: MwSseqGroup[];
+  /** Undefined run-ons (§2.18): derived words with a label, no definition. */
+  uros?: MwUro[];
+  /** Defined run-on phrases (§2.19): a definition section of their own. */
+  dros?: Array<{ drp?: string; fl?: string; prs?: MwPr[]; def?: MwSseqGroup[] }>;
+}
 
-  /**
-   * SBFP-015: `{bc}` is MW's "bold colon". The FIRST one introduces the
-   * definition (drop it); each SUBSEQUENT one separates alternative
-   * glosses (→ "; "). Other `{…}` markers are inline emphasis and
-   * collapse to a space.
-   */
-  const clean = (text: string): string => {
-    let seenBc = false;
-    const withSeparators = text.replace(/\s*\{bc\}\s*/g, () => {
-      if (!seenBc) {
-        seenBc = true;
-        return ' ';
-      }
-      return '; '; // absorbs the spaces around the marker: "you {bc}a" → "you; a"
-    });
-    return withSeparators.replace(/\{[^}]*\}/g, ' ').replace(/\s+/g, ' ').trim();
-  };
+/**
+ * MW headwords carry `*` syllable dots ("af*flu*ent") and entry ids a `:N`
+ * homograph suffix ("battle:2") — both are dropped for comparison and display.
+ */
+function mwWord(raw: string | undefined): string {
+  return (raw ?? '').replace(/:\d+$/, '').replace(/\*/g, '').replace(/\s+/g, ' ').trim().toLowerCase();
+}
 
-  // Learner's pronunciations carry `ipa` (per the official sample);
-  // `mw` covers the collegiate-style shape — accept either.
-  const phonetic = first.hwi?.prs
-    ?.map((p) => p.ipa ?? p.mw)
-    .find((t) => !!t && t.length > 0);
+/**
+ * SBFP-015: `{bc}` is MW's "bold colon". The FIRST one introduces the
+ * definition (drop it); each SUBSEQUENT one separates alternative
+ * glosses (→ "; "). Other `{…}` markers are inline emphasis and
+ * collapse to a space.
+ */
+function cleanMwText(text: string): string {
+  let seenBc = false;
+  const withSeparators = text.replace(/\s*\{bc\}\s*/g, () => {
+    if (!seenBc) {
+      seenBc = true;
+      return ' ';
+    }
+    return '; '; // absorbs the spaces around the marker: "you {bc}a" → "you; a"
+  });
+  return withSeparators.replace(/\{[^}]*\}/g, ' ').replace(/\s+/g, ' ').trim();
+}
+
+// Learner's pronunciations carry `ipa` (per the official sample);
+// `mw` covers the collegiate-style shape — accept either.
+function mwPhonetic(prs: MwPr[] | undefined): string | undefined {
+  const phonetic = prs?.map((p) => p.ipa ?? p.mw).find((t) => !!t && t.length > 0);
+  return phonetic ? `/${phonetic}/` : undefined;
+}
+
+function mwAudio(prs: MwPr[] | undefined): string[] {
+  return [
+    ...new Set(
+      (prs ?? [])
+        .map((p) => p.sound?.audio ?? '')
+        .filter((n) => n.length > 0)
+        .map(mwAudioUrl),
+    ),
+  ].slice(0, 1); // US native recordings
+}
+
+/**
+ * Senses of a definition section: `["sense", {dt}]` tuples — also nested in
+ * `["pseq", […]]` — capped at three, labeled with `pos` (the entry's or the
+ * run-on's `fl`). "sen"/"bs"/"ri"… carry no plain dt text — skipped.
+ */
+function mwSenses(groups: MwSseqGroup[] | undefined, pos: string | undefined): DictionarySense[] {
   const senses: DictionarySense[] = [];
 
   const senseFromTuple = (senseObj: { dt?: Array<[string, unknown]> }): void => {
     const dt = senseObj.dt ?? [];
     const textItem = dt.find(([tag]) => tag === 'text');
     if (!textItem || typeof textItem[1] !== 'string' || !textItem[1].trim()) return;
-    const definition = clean(textItem[1]);
+    const definition = cleanMwText(textItem[1]);
     if (!definition) return;
-    const senseEntry: DictionarySense = { partOfSpeech: first.fl, definition };
+    const senseEntry: DictionarySense = { partOfSpeech: pos, definition };
     const visItem = dt.find(([tag]) => tag === 'vis');
     const example = Array.isArray(visItem?.[1])
       ? ((visItem[1] as Array<{ t?: string }>)[0]?.t ?? undefined)
       : undefined;
-    if (example) senseEntry.example = clean(example);
+    if (example) senseEntry.example = cleanMwText(example);
     senses.push(senseEntry);
   };
 
-  outer: for (const defGroup of first.def) {
+  outer: for (const defGroup of groups ?? []) {
     for (const seq of defGroup.sseq ?? []) {
       for (const tuple of seq ?? []) {
         if (!Array.isArray(tuple) || tuple.length < 2) continue;
@@ -417,17 +478,84 @@ export function normalizeMwLearnersEntry(lemma: string, body: unknown): Dictiona
       }
     }
   }
+  return senses;
+}
+
+/**
+ * SBFP-016: how the looked-up word relates to the headword defining it,
+ * read off where MW files it in the entry. Completes "<word> is the …
+ * <headword>". An inflection labeled "or"/"also" is an alternative
+ * spelling rather than a form, and gets the plain wording.
+ */
+function mwFormLabel(
+  uro: MwUro | undefined,
+  inflection: MwInflection | undefined,
+  variant: { prs?: MwPr[] } | undefined,
+): string {
+  if (uro) {
+    // print shows "— affluence noun [noncount]": a derived word with its own label
+    const label = [uro.fl, uro.gram ? `[${uro.gram}]` : ''].filter(Boolean).join(' ');
+    return label ? `${label} form of` : 'form of';
+  }
+  if (variant) return 'variant of';
+  if (inflection?.il && inflection.il !== 'or' && inflection.il !== 'also') return `${inflection.il} form of`;
+  return 'form of';
+}
+
+/** SIP-018 / SBFP-013: attaches a pronunciation set's phonetic and audio. */
+function pronounce(target: { phonetic?: string; audio?: string[] }, prs: MwPr[] | undefined): void {
+  const phonetic = mwPhonetic(prs);
+  if (phonetic) target.phonetic = phonetic;
+  const audio = mwAudio(prs);
+  if (audio.length > 0) target.audio = audio;
+}
+
+export function normalizeMwLearnersEntry(lemma: string, body: unknown): DictionaryEntry | null {
+  const word = mwWord(lemma);
+  if (!Array.isArray(body) || word.length === 0) return null;
+  // A miss comes back as an array of suggested words — plain strings.
+  const entries = body.filter((e): e is MwEntry => !!e && typeof e === 'object');
+  // SBFP-016: prefer the entry whose id IS the word over the first returned.
+  const chosen =
+    entries.find((e) => mwWord(e.meta?.id) === word) ??
+    entries.find((e) => e.meta?.stems?.some((s) => mwWord(s) === word)) ??
+    entries[0];
+  if (!chosen) return null;
+
+  // A defined run-on phrase ("the apple of someone's eye") is an entry of its own.
+  const dro = chosen.dros?.find((d) => mwWord(d.drp) === word);
+  if (dro) {
+    const senses = mwSenses(dro.def, dro.fl);
+    if (senses.length === 0) return null;
+    const phrase: DictionaryEntry = { lemma, senses };
+    pronounce(phrase, dro.prs);
+    return phrase;
+  }
+
+  const senses = mwSenses(chosen.def, chosen.fl);
   if (senses.length === 0) return null;
   const entry: DictionaryEntry = { lemma, senses };
-  if (phonetic) entry.phonetic = `/${phonetic}/`;
-  const audio = [
-    ...new Set(
-      (first.hwi?.prs ?? [])
-        .map((p) => p.sound?.audio ?? '')
-        .filter((n) => n.length > 0)
-        .map(mwAudioUrl),
-    ),
-  ];
-  if (audio.length > 0) entry.audio = audio.slice(0, 1); // US native recordings
+
+  // Where the word lives in the entry decides whose pronunciation is whose
+  // and how it relates to the headword (SBFP-016).
+  const headword = mwWord(chosen.hwi?.hw) || mwWord(chosen.meta?.id);
+  const uro = chosen.uros?.find((u) => mwWord(u.ure) === word);
+  const inflection = chosen.ins?.find((i) => mwWord(i.if) === word);
+  const variant =
+    chosen.vrs?.find((v) => mwWord(v.va) === word) ?? chosen.ahws?.find((a) => mwWord(a.hw) === word);
+
+  if (!headword || headword === word) {
+    pronounce(entry, chosen.hwi?.prs);
+    return entry;
+  }
+  // Not the headword: the word's own pronunciation when MW gives it one;
+  // the senses are the headword's, so the relation is stated explicitly.
+  pronounce(entry, uro?.prs ?? inflection?.prs ?? variant?.prs);
+  const form: NonNullable<DictionaryEntry['formOf']> = {
+    of: headword,
+    label: mwFormLabel(uro, inflection, variant),
+  };
+  pronounce(form, chosen.hwi?.prs);
+  entry.formOf = form;
   return entry;
 }

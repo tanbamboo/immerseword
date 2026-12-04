@@ -173,6 +173,11 @@ const STYLE = `
   }
   .learners-head { margin: 4px 0 0; font-weight: 700; font-size: 14px; }
   .learners-head .phon { color: var(--iw-muted); font-size: 12px; font-weight: 400; margin-left: 6px; }
+  /* SBFP-016: "noun form of affluent" — the senses below belong to that word. */
+  .form-of { margin: 2px 0 0; color: var(--iw-muted); font-size: 12px; }
+  .form-of b { color: var(--iw-fg); font-weight: 600; }
+  .form-of .phon, .form-of .audio-btn { margin-left: 6px; }
+  .form-of .audio-btn { vertical-align: middle; }
 `;
 
 const STATUS_LABELS: Array<[WordStatus, string]> = [
@@ -441,6 +446,28 @@ export function createPopover(deps: PopoverDeps) {
   }
 
   /**
+   * SBFP-016: "noun form of **affluent** /ˈæfluwənt/" — the senses below
+   * belong to `of`, not to the word in the head row ("affluence"). The
+   * pronunciation shown here is `of`'s.
+   */
+  function formOfNote(form: NonNullable<DictionaryEntry['formOf']>): HTMLElement {
+    const note = document.createElement('p');
+    note.className = 'form-of';
+    note.append(`${form.label} `);
+    const of = document.createElement('b');
+    of.textContent = form.of;
+    note.append(of);
+    if (form.phonetic) {
+      const phon = document.createElement('span');
+      phon.className = 'phon';
+      phon.textContent = form.phonetic;
+      note.append(phon);
+    }
+    if (form.audio?.length) note.append(...audioButtons(form.audio));
+    return note;
+  }
+
+  /**
    * SIP-015: Apple-Dictionary-style simultaneous sources — when a key is
    * configured, the Learner's section mounts directly below the
    * definitions in a "Looking up…" state and fills when the (cached)
@@ -493,6 +520,7 @@ export function createPopover(deps: PopoverDeps) {
       }
       if (result.entry.audio?.length) head.append(...audioButtons(result.entry.audio));
       section.append(head);
+      if (result.entry.formOf) section.append(formOfNote(result.entry.formOf));
       for (const sense of result.entry.senses.slice(0, 3)) {
         renderSenseBlock(section, sense, result.entry.lemma);
       }
@@ -576,6 +604,7 @@ export function createPopover(deps: PopoverDeps) {
     };
     card.append(headRow(entry.lemma ?? lemma, entry.phonetic, entry.audio));
     card.classList.toggle('compact', layout === 'compact');
+    if (entry.formOf) card.append(formOfNote(entry.formOf));
 
     for (const sense of entry.senses.slice(0, 3)) {
       renderSenseBlock(card, sense, entry.lemma ?? lemma);

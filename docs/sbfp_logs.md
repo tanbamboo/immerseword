@@ -706,3 +706,101 @@ merges. Append-only — never rewrite a merged proposal.
   live payload (colleague: `{bc}a person who works with you {bc}a
   fellow worker`). Cache bumped v3 → v4 so cached MW entries with fused
   glosses refresh on demand. Version NOT bumped — test zip at 1.0.4.
+
+---
+
+## SBFP-016 — Learner's section labels a parent's entry with a derived word ("affluence" → "affluent")
+
+- **Reported:** 2026-12-04 (`bug-2026-12-04-001`)
+- **Symptom:** the Learner's section showed "affluence /ˈæfluwənt/" above
+  "adjective having a large amount of money and owning many expensive
+  things. “an affluent country”" — *affluent*'s pronunciation, part of
+  speech, definition and example, all labeled with the word *affluence*.
+  The reporter's reading was exactly right: it was *affluent*'s entry.
+- **Root cause (Merriam-Webster's own dictionary + JSON reference):**
+  *affluence* is not a headword of the Learner's Dictionary. MW's own page
+  for it (britannica.com/dictionary/affluence) answers "affluent — 1
+  ENTRIES FOUND" and lists the word only as a derived form: "— affluence
+  /ˈæfluwəns/ noun [noncount]". In the API such a word is an **undefined
+  run-on** of the parent entry — `uros[]`: "derived from or related to the
+  headword, carries a functional label … but does not have any
+  definitions" (JSON reference §2.18) — and `meta.stems` "lists all of the
+  entry's headwords, variants, inflections, undefined entry words, and
+  defined run-on phrases. Each stem string is a valid search term that
+  should match this entry" (§2.1). MW therefore answers the query with the
+  *affluent* entry, correctly. `normalizeMwLearnersEntry` (SIP-012) always
+  read `body[0]` and labeled it with the looked-up word, never asking
+  whether that word was the entry's headword — so the parent's `hwi.prs`,
+  `fl` and senses were presented as *affluence*'s.
+- **Evidence, and what was not verified:** the live API payload for
+  "affluence" was **not recorded** — no key was available in this session
+  (SBFP-015 had the user's). Three documented sources replace it: the
+  report itself shows what `body[0]` carried (affluent's IPA, "adjective",
+  definition, example); the vendor's web dictionary shows where *affluence*
+  lives and how it is pronounced; the JSON reference
+  (dictionaryapi.com/products/json §2.1, 2.3–2.8, 2.18, 2.19, 4.3)
+  documents the `uros`/`ins`/`vrs`/`ahws`/`dros` shapes the fix reads. The
+  affluence unit fixture is assembled from exactly those — documented
+  shape, the vendor's web content — and its comment says so.
+- **Fix:**
+  - Entry selection: the entry whose `meta.id` is the word (ignoring the
+    `:N` homograph suffix and `*` syllable dots), else one listing it in
+    `meta.stems`, else the first.
+  - A word that is not the headword is **reported, not relabeled**:
+    `DictionaryEntry.formOf = { of, label, phonetic?, audio? }`. The
+    entry-level `phonetic`/`audio` become the form's own (the run-on's /
+    inflection's / variant's `prs`) or absent; the parent's pronunciation
+    moves onto the note.
+  - The label names how MW files the word: undefined run-on → "`<fl>
+    [<gram>]` form of" ("noun [noncount] form of"); inflection → "`<il>`
+    form of" ("plural form of"); variant or alternate headword → "variant
+    of"; any other non-headword stem → "form of".
+  - A defined run-on phrase (`dros`, with its own `def`) renders its own
+    definition instead of the headword's.
+  - Popover: a muted note line between the head row and the senses —
+    "noun [noncount] form of **affluent** /ˈæfluwənt/ 🔊 US" — in the
+    Learner's section and in the main card when the chain's MW tier
+    answers.
+  - Cache bumped v4 → v5: v4 holds MW entries labeled with a parent's
+    content.
+  - Result for the reported word: head row "affluence /ˈæfluwəns/" with
+    affluence's own audio; the note; then *affluent*'s adjective sense.
+- **Verification plan:** unit — the affluence case keeps its own
+  pronunciation and names its parent with the parent's; the parent's own
+  lookup is unchanged; a run-on without `prs` leaves the head row bare
+  rather than borrowing; id wins over first-returned; stems fallback;
+  inflection ("plural form of apple"), variant ("variant of kabbalah"),
+  homograph id, defined run-on (product-page sample); the on-demand path
+  answers and caches. Popover — note sits between the looked-up word and
+  the parent's senses in the Learner's section, in the main card for a
+  `mw`-sourced entry, and is absent for a plain headword. Gates green.
+- **Risks / edge cases:**
+  - Unrecorded payload: should the live `uros` differ from the documented
+    shape (e.g. no `prs`), the note still renders and only the head row's
+    pronunciation is absent; should *affluence* be filed as a defined
+    run-on instead, it renders its own definition. Neither path can put
+    affluent's pronunciation on the word affluence again.
+  - A derived word shows its parent's definition — all the Learner's
+    Dictionary offers for it. The run-on's own usage examples (`utxt`)
+    are not shown yet (possible follow-up).
+  - An inflection of a run-on word, or of a phrase, is treated as that
+    run-on without a pronunciation; a stem of an unlisted kind gets the
+    plain "form of".
+  - Senses that are pure cross-references (`{dx}see {dxt|…}{/dx}`) still
+    render as "see X" — pre-existing (SBFP-012 scope), now also reachable
+    through defined run-ons.
+  - Found against the product page's own sample while testing, **not fixed
+    here** (outside this report; to be filed separately with the user's
+    approval): closing markup leaves a space before punctuation —
+    `{it}the apple of his eye{/it}.` renders "…his eye ." — because every
+    `{…}` marker collapses to a space (the SBFP-012 rule).
+  - The cache bump orphans every cached entry of every source once; they
+    refill on demand.
+- **Outcome:** fixed in PR-52 (`pr/52-mw-run-on-forms`). Gates: typecheck,
+  unit 204/204 (13 new), e2e 42/42. Unlike SBFP-015, the tests are NOT
+  built from a recorded payload: the affluence fixture combines the
+  documented `uros` shape with the vendor's web entry, and recording the
+  live response for "affluence" stays open until a key is at hand — a
+  recorded payload should replace the fixture. Cache bumped v4 → v5 so
+  mislabeled MW entries refresh on demand. Version NOT bumped — test zip
+  at 1.0.4.

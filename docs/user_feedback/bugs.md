@@ -243,3 +243,19 @@ report's arrival time in session.)*
 >
 > (follow-up, identifying the source) it's from the "Learner's
 > dictionary · Merriam-Webster"
+
+---
+
+## bug-2026-12-04-001 — Learner's section shows a parent word's entry for "affluence"
+
+**Recorded:** 2026-12-04 14:16 +0800
+**Source:** user report (ZCode session — cause confirmed against Merriam-Webster's own dictionary)
+**Status:** fixed — PR-52 (`pr/52-mw-run-on-forms`); see SBFP-016
+
+**Raw report:**
+
+> when I lookup the word "affluence", there is some strange things happened:
+> in the "Learner's dictionary · Merriam-Webster" section, it shows "affluence
+> /ˈæfluwənt/", and adjective having a large amount of money and owning many
+> expensive things. “an affluent country”. it seems it shows the definition of
+> "affluent"

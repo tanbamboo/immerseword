@@ -99,6 +99,13 @@ export interface DictionaryEntry {
   synonyms?: string[];
   /** Playable pronunciation URLs (SIP-018), US first when known. */
   audio?: string[];
+  /**
+   * SBFP-016: `lemma` is not a headword of the source — it is a form of
+   * `of`, and the senses belong to `of`. `label` completes "<lemma> is the
+   * <label> <of>" ("noun form of"). `phonetic`/`audio` are `of`'s: the
+   * entry-level ones belong to the form itself when the source has them.
+   */
+  formOf?: { of: string; label: string; phonetic?: string; audio?: string[] };
 }
 
 export interface DictionarySense {
