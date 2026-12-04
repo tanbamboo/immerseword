@@ -143,9 +143,13 @@ pedagogically sound.
 - Lookup chain: **bundled offline core** (top-frequency lemmas with WordNet glosses) →
   **Free Dictionary API** (dictionaryapi.dev, when online fallback is on) →
   **Merriam-Webster Learner's Dictionary** (opt-in third tier, only when the user
-  pasted an API key — full-sentence learner definitions; SIP-012) → graceful
+  pastes an API key — full-sentence learner definitions; SIP-012) → graceful
   "no definition found" state. The key lives in `chrome.storage.local`, is never
   synced, and is excluded from export/import.
+  A word that dictionary files under a parent headword (derived forms such as
+  *affluence* → *affluent*) is shown with **its own pronunciation** and a
+  "noun form of affluent" note above the parent's definition — never relabeled
+  as the looked-up word (SBFP-016).
 - API responses are cached in `chrome.storage.local` (LRU, capped ≈ 2 MB / 2,000 entries).
 - No translations are ever shown. This is a product principle, not a limitation.
 

@@ -582,6 +582,81 @@ describe("Learner's section, simultaneous with sources (SIP-015)", () => {
   });
 });
 
+describe('a form of another word says so (SBFP-016)', () => {
+  const AFFLUENCE: DictionaryEntry = {
+    lemma: 'affluence',
+    phonetic: '/ˈæfluwəns/',
+    senses: [
+      {
+        partOfSpeech: 'adjective',
+        definition: 'having a large amount of money and owning many expensive things',
+        example: 'an affluent country',
+      },
+    ],
+    formOf: { of: 'affluent', label: 'noun [noncount] form of', phonetic: '/ˈæfluwənt/' },
+  };
+  const CORE_AFFLUENCE: DictionaryEntry = {
+    lemma: 'affluence',
+    senses: [{ partOfSpeech: 'noun', definition: 'an abundant amount of money' }],
+  };
+
+  it("Learner's section: the note sits between the word looked up and the parent's senses", async () => {
+    const popover = createPopover({
+      lookup: async () => ({ entry: CORE_AFFLUENCE, source: 'core' }),
+      lookupLearners: async () => ({ entry: AFFLUENCE }),
+      vocab: createVocabStore(fakeStorage()),
+    });
+    await popover.openFor(null, 'affluence');
+    await vi.waitFor(() => {
+      expect(popover._card.querySelector('.learners .form-of')).not.toBeNull();
+    });
+    const section = popover._card.querySelector('.learners') as HTMLElement;
+    // order: header, the word looked up, the note, then the parent's senses
+    expect([...section.children].map((n) => n.className)).toEqual([
+      'learners-h',
+      'learners-head',
+      'form-of',
+      'sense',
+    ]);
+    const head = section.querySelector('.learners-head') as HTMLElement;
+    const note = section.querySelector('.form-of') as HTMLElement;
+    const sense = section.querySelector('.sense') as HTMLElement;
+    // The word looked up leads, with ITS pronunciation — not the parent's.
+    expect(head.textContent).toBe('affluence/ˈæfluwəns/');
+    expect((note.querySelector('b') as HTMLElement).textContent).toBe('affluent');
+    expect(note.textContent).toBe('noun [noncount] form of affluent/ˈæfluwənt/');
+    expect((sense.querySelector('.pos') as HTMLElement).textContent).toBe('adjective');
+    popover.close();
+  });
+
+  it('the main card shows the same note when the chain itself answers from MW', async () => {
+    const popover = createPopover({
+      lookup: async () => ({ entry: AFFLUENCE, source: 'mw' }),
+      vocab: createVocabStore(fakeStorage()),
+    });
+    await popover.openFor(null, 'affluence');
+    const classes = [...popover._card.children].map((n) => n.className);
+    expect(classes.slice(0, 3)).toEqual(['head', 'form-of', 'sense']);
+    expect(popover._card.querySelector('.head .lemma')?.textContent).toBe('affluence');
+    expect(popover._card.querySelector('.form-of')?.textContent).toContain('affluent');
+    popover.close();
+  });
+
+  it('no note for a word that is its own headword', async () => {
+    const popover = createPopover({
+      lookup: async () => ({ entry: CORE_AFFLUENCE, source: 'core' }),
+      lookupLearners: async () => ({ entry: { lemma: 'affluent', phonetic: '/ˈæfluwənt/', senses: AFFLUENCE.senses } }),
+      vocab: createVocabStore(fakeStorage()),
+    });
+    await popover.openFor(null, 'affluent');
+    await vi.waitFor(() => {
+      expect(popover._card.querySelector('.learners .def')).not.toBeNull();
+    });
+    expect(popover._card.querySelector('.form-of')).toBeNull();
+    popover.close();
+  });
+});
+
 describe('popover layout modes (SIP-016)', () => {
   const SENSES_ENTRY: DictionaryEntry = {
     lemma: 'observe',

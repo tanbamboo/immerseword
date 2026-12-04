@@ -258,7 +258,7 @@ describe('dictionary cache — LRU pruning', () => {
     for (let i = 0; i < 2_050; i++) {
       await service.lookup(`w${i}q`); // 404 → negative cache entries
     }
-    const cache = storage.dump().get('iw:dictCache4') as Record<string, unknown>;
+    const cache = storage.dump().get('iw:dictCache5') as Record<string, unknown>;
     expect(Object.keys(cache).length).toBe(1_650); // 2050 − 400 pruned
     expect(cache['w0q']).toBeUndefined(); // oldest gone
     expect(cache['w2049q']).toBeDefined(); // newest kept
@@ -549,5 +549,269 @@ describe("MW {bc} gloss separator (SBFP-015)", () => {
     expect(entry?.senses[0]?.example).toBe(
       'A colleague of mine will be speaking at the conference.',
     );
+  });
+});
+
+describe('MW derived forms and run-ons (SBFP-016)', () => {
+  // The Learner's product page's own sample response
+  // (dictionaryapi.com/products/api-learners-dictionary): ipa phonetics,
+  // `ins` inflection, one main sense, and a defined run-on in `dros`.
+  const MW_APPLE_FIXTURE = [
+    {
+      meta: { id: 'apple', src: 'learners', stems: ['apple', 'apples', "the apple of someone's eye"] },
+      hwi: { hw: 'ap*ple', prs: [{ ipa: 'ˈæpəl', sound: { audio: 'apple001' } }] },
+      fl: 'noun',
+      ins: [{ il: 'plural', if: 'ap*ples' }],
+      def: [
+        {
+          sseq: [
+            [
+              [
+                'sense',
+                {
+                  dt: [
+                    ['text', '{bc}a round fruit with red, yellow, or green skin and firm white flesh '],
+                    ['vis', [{ t: 'crisp juicy {it}apples{/it}' }]],
+                  ],
+                },
+              ],
+            ],
+          ],
+        },
+      ],
+      dros: [
+        {
+          drp: "the apple of someone's eye",
+          def: [
+            {
+              sseq: [
+                [
+                  [
+                    'sense',
+                    {
+                      dt: [
+                        ['text', '{bc}a person or thing that someone loves very much '],
+                        ['vis', [{ t: 'His daughter is {it}the apple of his eye{/it}.' }]],
+                      ],
+                    },
+                  ],
+                ],
+              ],
+            },
+          ],
+        },
+      ],
+    },
+  ];
+
+  // NOT a recorded payload. The shape follows the official JSON structure
+  // reference — §2.1 meta.id/stems ("undefined entry words … Each stem
+  // string is a valid search term that should match this entry"), §2.3 hwi,
+  // §2.18 uros {ure, fl, prs}, §4.3 gram — and the content is the vendor's
+  // own web entry for the reported word: britannica.com/dictionary/affluence
+  // resolves to "affluent" ("1 ENTRIES FOUND") and lists "— affluence
+  // /ˈæfluwəns/ noun [noncount]". The audio file names are placeholders:
+  // the tests only pin WHICH pronunciation set feeds the head row.
+  const MW_AFFLUENT_FIXTURE = [
+    {
+      meta: { id: 'affluent', src: 'learners', stems: ['affluent', 'affluence', 'affluently'] },
+      hwi: { hw: 'af*flu*ent', prs: [{ ipa: 'ˈæfluwənt', sound: { audio: 'affluent01' } }] },
+      fl: 'adjective',
+      def: [
+        {
+          sseq: [
+            [
+              [
+                'sense',
+                {
+                  dt: [
+                    ['text', '{bc}having a large amount of money and owning many expensive things '],
+                    ['vis', [{ t: 'an {it}affluent{/it} country' }]],
+                  ],
+                },
+              ],
+            ],
+          ],
+        },
+      ],
+      uros: [
+        {
+          ure: 'af*flu*ence',
+          prs: [{ ipa: 'ˈæfluwəns', sound: { audio: 'affluence01' } }],
+          fl: 'noun',
+          gram: 'noncount',
+        },
+      ],
+    },
+  ];
+  const MW_AUDIO = (name: string) => `https://media.merriam-webster.com/soundc11/a/${name}.wav`;
+
+  it('a derived word keeps its own pronunciation and names its parent (the affluence report)', () => {
+    const entry = normalizeMwLearnersEntry('affluence', MW_AFFLUENT_FIXTURE);
+    // Reported: "affluence /ˈæfluwənt/" — the parent's pronunciation on the word looked up.
+    expect(entry?.lemma).toBe('affluence');
+    expect(entry?.phonetic).toBe('/ˈæfluwəns/');
+    expect(entry?.audio).toEqual([MW_AUDIO('affluence01')]);
+    // The senses are the parent's — stated, never implied.
+    expect(entry?.formOf).toEqual({
+      of: 'affluent',
+      label: 'noun [noncount] form of',
+      phonetic: '/ˈæfluwənt/',
+      audio: [MW_AUDIO('affluent01')],
+    });
+    expect(entry?.senses[0]).toEqual({
+      partOfSpeech: 'adjective',
+      definition: 'having a large amount of money and owning many expensive things',
+      example: 'an affluent country',
+    });
+  });
+
+  it("the parent's own lookup is unchanged: no note, its own pronunciation", () => {
+    const entry = normalizeMwLearnersEntry('affluent', MW_AFFLUENT_FIXTURE);
+    expect(entry?.formOf).toBeUndefined();
+    expect(entry?.phonetic).toBe('/ˈæfluwənt/');
+    expect(entry?.audio).toEqual([MW_AUDIO('affluent01')]);
+  });
+
+  it('an undefined run-on without a pronunciation leaves the head row bare, not borrowed', () => {
+    const entry = normalizeMwLearnersEntry('affluently', MW_AFFLUENT_FIXTURE.map((e) => ({
+      ...e,
+      uros: [{ ure: 'af*flu*ent*ly', fl: 'adverb' }],
+    })));
+    expect(entry?.phonetic).toBeUndefined();
+    expect(entry?.audio).toBeUndefined();
+    // … while the note still carries the parent's pronunciation and audio.
+    expect(entry?.formOf).toEqual({
+      of: 'affluent',
+      label: 'adverb form of',
+      phonetic: '/ˈæfluwənt/',
+      audio: [MW_AUDIO('affluent01')],
+    });
+  });
+
+  it('picks the entry whose id is the word over the first one returned', () => {
+    // A word with its own entry must not be answered with a sibling's, even
+    // when a sibling lists it among its stems and comes first.
+    const own = {
+      meta: { id: 'affluence', src: 'learners', stems: ['affluence'] },
+      hwi: { hw: 'af*flu*ence', prs: [{ ipa: 'ˈæfluwəns' }] },
+      fl: 'noun',
+      def: [{ sseq: [[['sense', { dt: [['text', '{bc}definition text ']] }]]] }],
+    };
+    const entry = normalizeMwLearnersEntry('affluence', [MW_AFFLUENT_FIXTURE[0], own]);
+    expect(entry?.formOf).toBeUndefined();
+    expect(entry?.senses[0]?.definition).toBe('definition text');
+    expect(entry?.senses[0]?.partOfSpeech).toBe('noun');
+  });
+
+  it('else an entry listing the word among its stems, else the first', () => {
+    // Definition texts below are filler: only the relation is asserted.
+    const filler = [{ sseq: [[['sense', { dt: [['text', '{bc}definition text ']] }]]] }];
+    const unrelated = {
+      meta: { id: 'unrelated', stems: ['unrelated'] },
+      hwi: { hw: 'unrelated', prs: [{ ipa: 'x' }] },
+      fl: 'noun',
+      def: filler,
+    };
+    const listing = {
+      ...unrelated,
+      meta: { id: 'listing', stems: ['listing', 'quickly'] },
+      hwi: { hw: 'quick', prs: [{ ipa: 'ˈkwɪk' }] },
+      uros: [{ ure: 'quick*ly', fl: 'adverb' }],
+    };
+    expect(normalizeMwLearnersEntry('quickly', [unrelated, listing])?.formOf).toEqual({
+      of: 'quick',
+      label: 'adverb form of',
+      phonetic: '/ˈkwɪk/',
+    });
+    // Nothing lists the word: the first entry answers, and still says so.
+    expect(normalizeMwLearnersEntry('quickly', [unrelated])?.formOf).toEqual({
+      of: 'unrelated',
+      label: 'form of',
+      phonetic: '/x/',
+    });
+  });
+
+  it('an inflection names its headword; the head row keeps no borrowed pronunciation', () => {
+    const entry = normalizeMwLearnersEntry('apples', MW_APPLE_FIXTURE);
+    expect(entry?.phonetic).toBeUndefined();
+    expect(entry?.audio).toBeUndefined();
+    // The note carries the headword's pronunciation instead.
+    expect(entry?.formOf).toEqual({
+      of: 'apple',
+      label: 'plural form of',
+      phonetic: '/ˈæpəl/',
+      audio: [MW_AUDIO('apple001')],
+    });
+    expect(entry?.senses[0]?.definition).toBe(
+      'a round fruit with red, yellow, or green skin and firm white flesh',
+    );
+  });
+
+  it('a variant spelling is a variant of its headword (vrs per JSON reference §2.5)', () => {
+    const entry = normalizeMwLearnersEntry('cabala', [
+      {
+        meta: { id: 'kabbalah', stems: ['kabbalah', 'cabala'] },
+        hwi: { hw: 'kab*ba*lah', prs: [{ mw: 'kə-ˈbä-lə' }] },
+        fl: 'noun',
+        vrs: [
+          { vl: 'or less commonly', va: 'kab*ba*la' },
+          { vl: 'or', va: 'ka*ba*la' },
+          { vl: 'or', va: 'ca*ba*la' },
+          { vl: 'or', va: 'cab*ba*la' },
+          { vl: 'or', va: 'cab*ba*lah' },
+        ],
+        def: [{ sseq: [[['sense', { dt: [['text', '{bc}definition text ']] }]]] }],
+      },
+    ]);
+    expect(entry?.phonetic).toBeUndefined(); // the variant carries no prs of its own
+    expect(entry?.formOf).toEqual({ of: 'kabbalah', label: 'variant of', phonetic: '/kə-ˈbä-lə/' });
+  });
+
+  it('a homograph id ("battle:2") is still its own headword', () => {
+    const entry = normalizeMwLearnersEntry('battle', [
+      {
+        meta: { id: 'battle:2', stems: ['battle'] },
+        hwi: { hw: 'bat*tle', prs: [{ ipa: 'ˈbætəl' }] },
+        fl: 'verb',
+        def: [{ sseq: [[['sense', { dt: [['text', '{bc}definition text ']] }]]] }],
+      },
+    ]);
+    expect(entry?.formOf).toBeUndefined();
+    expect(entry?.phonetic).toBe('/ˈbætəl/');
+  });
+
+  it('a defined run-on phrase is an entry of its own (dros per the product page sample)', () => {
+    const entry = normalizeMwLearnersEntry("the apple of someone's eye", MW_APPLE_FIXTURE);
+    expect(entry?.lemma).toBe("the apple of someone's eye");
+    expect(entry?.formOf).toBeUndefined();
+    expect(entry?.phonetic).toBeUndefined(); // the phrase carries no prs in the sample
+    expect(entry?.senses[0]?.definition).toBe('a person or thing that someone loves very much');
+    expect(entry?.senses[0]?.example).toContain('His daughter is the apple of his eye');
+    expect(entry?.senses[0]?.partOfSpeech).toBeUndefined(); // the sample's dro carries no fl
+  });
+
+  it('the on-demand lookup answers a derived word, then serves it from the cache', async () => {
+    const calls: string[] = [];
+    const service = createDictionaryService({
+      fetchImpl: (async (url: string) => {
+        calls.push(url);
+        return { ok: true, status: 200, json: async () => MW_AFFLUENT_FIXTURE };
+      }) as never,
+      storage: fakeStorage(),
+      loadCore: async () => null,
+      getSettings: async () => DEFAULT_SETTINGS,
+      getMwKey: async () => 'k',
+    });
+    const first = await service.lookupLearners('affluence');
+    expect(first.entry?.formOf).toEqual({
+      of: 'affluent',
+      label: 'noun [noncount] form of',
+      phonetic: '/ˈæfluwənt/',
+      audio: [MW_AUDIO('affluent01')],
+    });
+    const again = await service.lookupLearners('affluence');
+    expect(again.entry?.phonetic).toBe('/ˈæfluwəns/');
+    expect(calls).toHaveLength(1);
   });
 });
