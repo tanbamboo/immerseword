@@ -263,3 +263,7 @@ pages; frequency + personal list make every next page smarter.
   https://chrome.google.com/webstore/detail/ndfeogobbcfkmegldedocacdkkpoipgl
   (see `CHROMEWEBSTORE.md`); unpacked load supported for
   development.
+- Test builds are release candidates — `1.0.4-rc1`, `-rc2`, … — never a
+  final version number; the options page and side panel show that label.
+  The Chrome Web Store zip (`1.0.4`) is cut only after the maintainer
+  confirms the candidate (SIP-019, ADR-0009).

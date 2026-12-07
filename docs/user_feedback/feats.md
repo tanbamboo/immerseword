@@ -255,3 +255,17 @@ Analysis and implementation live in [../sip_logs.md](../sip_logs.md).
 > does any of the dictionaries we used support word pronounce audio,
 > especially UK/US native speaker pronounce audio? that's a really
 > great feature for user.
+
+---
+
+## feat-2026-12-07-001 — release-candidate version numbers for test builds
+
+**Recorded:** 2026-12-07 13:46 +0800
+**Source:** user request (ZCode session — process rule, also recorded in AGENTS.md "Releases")
+**Status:** implemented — PR-53 (`pr/53-release-candidates`); see SIP-019
+
+**Raw request:**
+
+> add a new rule: when release test versions, please release in version
+> number like 1.0.4-rc1. after I confirmed the test versions is OK, then
+> bump version number and then release for chrome web store like 1.0.4.

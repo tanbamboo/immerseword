@@ -10,6 +10,7 @@
  */
 
 import { getSettings, setSettings, type SyncStorageLike } from '../shared/settings';
+import { displayVersion } from '../shared/version';
 import { createVocabStore, type VocabEntry } from '../shared/vocab';
 import type {
   IwMessage,
@@ -312,8 +313,7 @@ async function init(): Promise<void> {
   // it as soon as the page is interactive.
   (window as unknown as { __iwRefresh: () => Promise<void> }).__iwRefresh = refreshTab;
 
-  const manifest = chrome.runtime.getManifest();
-  el('#iw-version').textContent = `v${manifest.version}`;
+  el('#iw-version').textContent = `v${displayVersion(chrome.runtime.getManifest())}`;
 
   el('#iw-refresh').addEventListener('click', () => void refreshPageData());
   el('#iw-vocab-search').addEventListener('input', (event) => {

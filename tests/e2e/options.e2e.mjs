@@ -4,7 +4,7 @@
  */
 
 import assert from 'node:assert/strict';
-import { withHarness, openExtensionPage, getExtensionId, watchPage } from './harness.mjs';
+import { withHarness, openExtensionPage, getExtensionId, watchPage, builtVersionLabel } from './harness.mjs';
 
 async function openOptions(browser) {
   const extensionId = getExtensionId(browser);
@@ -29,7 +29,10 @@ export const tests = [
           tagging: document.querySelector('#opt-tagging').checked,
           theme: document.querySelector('#opt-theme').value,
         }));
-        assert.match(state.version, /v1\.\d+\.\d+ — your words stay/, 'version renders (v-prefixed semver)');
+        // The label shown is the build's own: "v1.0.4-rc1" for a test build
+        // (ADR-0009), "v1.0.4" for a store build.
+        assert.match(state.version, /^v\d+\.\d+\.\d+(-rc\d+)? — your words stay/, 'version renders (v-prefixed semver, optional rc label)');
+        assert.equal(state.version, `v${builtVersionLabel()} — your words stay on this device`, 'shows the built manifest\'s label');
         assert.ok(state.version.includes('this device'));
         assert.equal(state.level, '5k');
         assert.equal(state.tagging, true);

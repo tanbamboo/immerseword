@@ -808,3 +808,68 @@ PR merges. Append-only — never rewrite a merged proposal.
   typecheck, unit 187/187, e2e 42/42 (one known-flaky spec re-run
   clean). Version NOT bumped — test zip at 1.0.4; if 1.0.4 is already
   uploaded to the store, say the word and this ships as 1.0.5.
+
+---
+
+## SIP-019 — release-candidate versions for test builds (X.Y.Z-rcN)
+
+- **Requested:** 2026-12-07 (`feat-2026-12-07-001`)
+- **Motivation:** test builds were handed over under a final version number
+  ("test zip at 1.0.4") — indistinguishable from the store artifact and
+  from the previous test build, and every fix log ended with "version NOT
+  bumped". The maintainer wants the distinction explicit: a test build is a
+  release candidate, `1.0.4-rc1`, and the final `1.0.4` is cut only after
+  their confirmation. Also written into AGENTS.md ("Releases & external
+  APIs"), where the earlier "produce the zip at the current version" rule
+  is replaced.
+- **Constraint (verified in Chrome itself):** the manifest's `version`
+  accepts dot-separated integers only. Three throwaway extensions were
+  loaded through the e2e harness's launcher: `"version": "1.0.4-rc1"` —
+  Chrome never started it; `"version": "1.0.4"` plus `"version_name":
+  "1.0.4-rc1"` — loaded, and `getManifest()` returned both; plain
+  `"version": "1.0.4"` — loaded. developer.chrome.com was unreachable from
+  this network, so this is established empirically, not quoted.
+- **Scope:**
+  1. `package.json` carries the full label: `1.0.4` is a store release,
+     `1.0.4-rc1`, `-rc2`, … are test builds. No other form parses.
+  2. `public/manifest.json` keeps the numeric `version`. The build fails if
+     it is not the label's numeric part, or if it carries a hand-written
+     `version_name` — the build owns that key.
+  3. The build stamps `version_name` into `dist/manifest.json` for a
+     release candidate (a store build stays a byte-identical copy of
+     `public/`); `npm run package` writes `immerseword-<label>.zip` and
+     announces a test build as "NOT for the Chrome Web Store".
+  4. Options page and side panel show the label (`v1.0.4-rc1`) so the
+     maintainer can tell which build is loaded; a store build shows
+     `v1.0.4` exactly as before.
+  5. This PR cuts the first candidate, `1.0.4-rc1`: 1.0.4 is "Pending
+     upload" in CHROMEWEBSTORE.md, so its number is reused rather than
+     skipped.
+- **Technical approach:** `scripts/version.mjs` — pure `parseVersion`,
+  `stampManifest` and `zipName`, shared by `build.mjs` and `package.mjs`;
+  `displayVersion()` in `src/shared/version.ts` for the two pages.
+- **Test plan:** unit — final vs candidate parsing; rejected shapes; a
+  store build leaves the manifest untouched; a candidate is stamped right
+  after `version`; a mismatched numeric version and a hand-written
+  `version_name` are refused; the committed pair (`package.json`,
+  `public/manifest.json`) is consistent; zip names; the UI label. e2e —
+  the options page shows exactly the built manifest's label. Gates green.
+- **Risks / edge cases:** every candidate of a release shares the numeric
+  `version`, so Chrome sees rc1 → rc2 as the same version — the label on
+  the options page is what tells the builds apart. `-rcN` is the only
+  accepted suffix (no `-beta`). If 1.0.4 is already live in the store, the
+  candidate has to be re-cut as 1.0.5-rc1. The pre-existing
+  `immerseword-1.0.4.zip` (the 2026-12-04 test build, under the old
+  convention) is superseded by this candidate and gets overwritten by the
+  real store zip.
+- **Docs:** AGENTS.md "Releases"; ADR-0009 (new) and a pointer in
+  ADR-0008; PRD §9; CHROMEWEBSTORE.md; README.
+- **Outcome:** implemented in PR-53 (`pr/53-release-candidates`). Gates:
+  typecheck, unit 214/214 (10 new), e2e 42/42 — the e2e build was itself
+  the first candidate, so the options page was asserted to show
+  `v1.0.4-rc1`. Guards exercised by hand: a stale `dist/`, a mismatched
+  manifest `version` and a hand-written `version_name` are each refused;
+  the final path builds a manifest byte-identical to `public/` and
+  packages as "store zip". Cut `1.0.4-rc1`
+  (`immerseword-1.0.4-rc1.zip`) — awaiting the maintainer's confirmation;
+  the final 1.0.4 bump is NOT done.
