@@ -20,8 +20,10 @@ without contributors re-running scrapers.
    (`service-worker`, `content/index`, `sidepanel/main`, `options/main`), each emitting a
    single self-executing IIFE to `dist/`. Shared `src/shared/` code is simply inlined per
    entry (small duplication, zero runtime coupling).
-   - HTML pages (side panel, options) and `manifest.json`, `icons/`, `data/` live in
-     `public/` and are copied verbatim; their `<script src>` points at the built bundles.
+  - HTML pages (side panel, options) and `manifest.json`, `icons/`, `data/` live in
+    `public/` and are copied verbatim; their `<script src>` points at the built bundles.
+    (One build-time addition: a release candidate's label is stamped into the copied
+    manifest as `version_name` — ADR-0009.)
    - No code splitting, no dynamic imports anywhere (`inlineDynamicImports` semantics by
      construction of single-entry lib builds).
    - `npm run build` = typecheck → data check → 4 vite builds → copy → validate manifest

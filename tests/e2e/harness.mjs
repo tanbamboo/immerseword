@@ -84,6 +84,16 @@ export function assertBuilt() {
   }
 }
 
+/**
+ * The built extension's version label — "1.0.5-rc1" for a test build,
+ * "1.0.5" for a store build (ADR-0009: the build stamps a candidate's label
+ * into the manifest's `version_name`).
+ */
+export function builtVersionLabel() {
+  const manifest = JSON.parse(readFileSync(join(DIST, 'manifest.json'), 'utf8'));
+  return manifest.version_name ?? manifest.version;
+}
+
 export async function launchExtension() {
   const headless = process.env.IW_E2E_HEADFUL ? false : true;
   const browser = await puppeteer.launch({

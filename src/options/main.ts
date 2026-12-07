@@ -8,6 +8,7 @@ import { getSettings, setSettings, type SyncStorageLike } from '../shared/settin
 import { createVocabStore, type VocabEntry } from '../shared/vocab';
 import { buildExportPayload, parseImportPayload, type ReaderPrefsShape } from '../shared/dataio';
 import { DEFAULT_SETTINGS, type LevelBand, type PopoverWidth, type TagStyle, type IwSettings } from '../shared/types';
+import { displayVersion } from '../shared/version';
 import type { ReaderPrefs } from '../content/reader';
 
 const sync = chrome.storage.sync as SyncStorageLike;
@@ -184,8 +185,7 @@ function bindData(): void {
 }
 
 async function init(): Promise<void> {
-  const manifest = chrome.runtime.getManifest();
-  el('#opt-version').textContent = `v${manifest.version} — your words stay on this device`;
+  el('#opt-version').textContent = `v${displayVersion(chrome.runtime.getManifest())} — your words stay on this device`;
   el('#opt-about').textContent =
     'ImmerseWord bundles an offline monolingual dictionary derived from WordNet 3.1 ' +
     '(Princeton University WordNet License) and a corpus frequency list (MIT). ' +

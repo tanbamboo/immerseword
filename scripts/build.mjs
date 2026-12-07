@@ -3,14 +3,17 @@
  *
  * MV3 requires the service worker and content script to each be a single
  * self-contained file, so every JS entry gets its own lib-mode IIFE build.
- * public/ (manifest, icons, HTML pages, data) is copied verbatim into dist/.
- * The script validates that every file referenced by manifest.json exists —
- * a referenced-but-missing icon or script fails the build.
+ * public/ (manifest, icons, HTML pages, data) is copied verbatim into dist/
+ * — except that a release candidate's label is stamped into the copied
+ * manifest as `version_name` (ADR-0009). The script validates that every
+ * file referenced by manifest.json exists — a referenced-but-missing icon or
+ * script fails the build.
  */
 
 import { build } from 'vite';
-import { cpSync, existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { stampManifest } from './version.mjs';
 
 const root = resolve(process.cwd());
 const dist = resolve(root, 'dist');
@@ -53,8 +56,25 @@ async function main() {
   cpSync(resolve(root, 'public'), dist, { recursive: true });
   console.log('copied public/ → dist/');
 
+  stampDistManifest(resolve(root, 'package.json'), resolve(dist, 'manifest.json'));
+
   validateManifest(resolve(dist, 'manifest.json'));
   console.log('manifest OK — dist/ is a loadable unpacked extension');
+}
+
+/**
+ * ADR-0009: the build owns the manifest's `version_name`. `package.json`
+ * holds the full label; a release candidate's suffix ("1.0.5-rc1") is
+ * stamped into the copied manifest, since Chrome accepts only dot-separated
+ * integers in `version`. A store release leaves the copy untouched.
+ */
+function stampDistManifest(pkgPath, manifestPath) {
+  const { version } = JSON.parse(readFileSync(pkgPath, 'utf8'));
+  const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
+  const stamped = stampManifest(manifest, version);
+  if (stamped === manifest) return;
+  writeFileSync(manifestPath, `${JSON.stringify(stamped, null, 2)}\n`);
+  console.log(`stamped version_name ${stamped.version_name} (test build) → dist/manifest.json`);
 }
 
 /** Fail the build if the manifest references any missing file. */

@@ -12,6 +12,7 @@
  *   3. sanity-check: staged manifest still parses and matches dist/ on
  *      every other top-level member, version included
  *   4. zip the staging dir → immerseword-<version>.zip at the repo root
+ *      (ADR-0009: "1.0.5-rc1" names a test build, "1.0.5" the store zip)
  *
  * Run via `npm run package` (builds first).
  */
@@ -21,6 +22,7 @@ import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } 
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { zipName } from './version.mjs';
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
 
@@ -58,11 +60,24 @@ function main() {
   const staging = mkdtempSync(join(tmpdir(), 'iw-store-package-'));
   try {
     const staged = stageStorePackage(distDir, staging);
-    const outZip = join(root, `immerseword-${staged.version}.zip`);
+
+    // ADR-0009: dist/ must come from the current package.json — a stale
+    // build would be named for a version it is not.
+    const { version } = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
+    const outZip = join(root, zipName(staged));
+    if (outZip !== join(root, `immerseword-${String(version).trim()}.zip`)) {
+      throw new Error(`dist/ was built for a different version than package.json (${version}) — refusing to zip; run npm run build`);
+    }
+
     rmSync(outZip, { force: true });
     execFileSync('zip', ['-qr', outZip, '.', '-x', '.*'], { cwd: staging, stdio: 'inherit' });
     const bytes = readFileSync(outZip).length;
-    console.log(`packaged store zip → ${outZip} (${(bytes / 1024).toFixed(0)} KB, key stripped)`);
+    const size = `${(bytes / 1024).toFixed(0)} KB, key stripped`;
+    console.log(
+      staged.version_name
+        ? `packaged test build → ${outZip} (${size}) — NOT for the Chrome Web Store; the final ${staged.version} bump waits for the maintainer's OK`
+        : `packaged store zip → ${outZip} (${size})`,
+    );
   } finally {
     rmSync(staging, { recursive: true, force: true });
   }
