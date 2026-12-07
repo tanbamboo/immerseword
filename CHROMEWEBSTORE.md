@@ -18,7 +18,7 @@ The **store-assigned extension ID differs from the dev ID** (`dlolccjcdeapekdabd
 
 **Known post-publish behavior:** users with Enhanced Safe Browsing see "This extension is not trusted by Enhanced Safe Browsing" on install — standard for every newly published extension whose developer has no store track record yet. It is not a policy flag; users can proceed via "Continue to install", and it fades as installs, ratings, and update history accumulate. No developer-side action exists (see [Google's help page](https://support.google.com/chrome_webstore/answer/2664769)).
 
-**Publishing future versions — two steps** (AGENTS.md "Releases & external APIs", ADR-0009): **(1) Test build.** The version is a release candidate — `1.0.4-rc1`, then `-rc2`, … for every further test build. `npm run package` writes `immerseword-1.0.4-rc1.zip`; the options page and side panel show `v1.0.4-rc1`. It is for testing only — never uploaded. **(2) Store release.** Once the maintainer confirms the candidate is OK (never automatically), the version is bumped to the final `1.0.4` → gates → `npm run package` → upload `immerseword-1.0.4.zip` in the dashboard (new version row below) → submit. `public/manifest.json`'s `version` is always the numeric `X.Y.Z` — Chrome refuses to load a suffix there; the build stamps the candidate label into the manifest's `version_name`. Never hand-zip `dist/` (SBFP-009).
+**Publishing future versions — two steps** (AGENTS.md "Releases & external APIs", ADR-0009): **(1) Test build.** The version is a release candidate — `X.Y.Z-rc1`, then `-rc2`, … for every further test build (`1.0.5-rc1` in the current cycle). `npm run package` writes `immerseword-X.Y.Z-rc1.zip`; the options page and side panel show `vX.Y.Z-rc1`. It is for testing only — never uploaded. **(2) Store release.** Once the maintainer confirms the candidate is OK (never automatically), the version is bumped to the final `X.Y.Z` → gates → `npm run package` → upload `immerseword-X.Y.Z.zip` in the dashboard (new version row below) → submit, and mark that row **Published** here — the next candidate's number is read off this table. `public/manifest.json`'s `version` is always the numeric `X.Y.Z` — Chrome refuses to load a suffix there; the build stamps the candidate label into the manifest's `version_name`. Never hand-zip `dist/` (SBFP-009).
 
 ## Store Listing
 
@@ -161,7 +161,8 @@ https://github.com/tanbamboo/immerseword
 | Version | Date | Changes | Status |
 |---------|------|---------|--------|
 | 1.0.0 | 2026-11-19 | First release. **Note:** the uploaded package was the build from just after the `key`-stripping fix (SBFP-009) — it predates the icon regeneration (SBFP-010), synonyms, definition links, stacked navigation, and quiet tagging. | **Published** |
-| 1.0.4 | 2026-12-01 | Popover makeover for multi-dictionary lookups: never exceeds the screen (internal scrolling); new Compact layout (part of speech and example combined into the definition line, e.g. "verb to watch carefully. \"Observe what happens.\""); four popover themes — Light, Sepia, Dark, and Match system — applied instantly. *Since first cut, candidate `1.0.4-rc1` (2026-12-07) also carries:* US/UK pronunciation audio buttons (SIP-018); Learner's-dictionary fixes — working dictionaryapi.dev audio (SBFP-014), `;` between glosses (SBFP-015), derived words shown as a form of their parent, e.g. "affluence" → "affluent" (SBFP-016). | **Pending upload** — candidate `1.0.4-rc1` awaiting the maintainer's confirmation |
+| 1.0.5-rc1 | 2026-12-07 | **Test build** — candidate for 1.0.5, cut from `main` at PR-53. Adds release-candidate versioning: the options page and side panel show the `rc` label (SIP-019). Not for upload; the 1.0.5 release note is written at the final bump. | Awaiting the maintainer's confirmation |
+| 1.0.4 | 2026-12-01 | Popover makeover for multi-dictionary lookups: never exceeds the screen (internal scrolling); new Compact layout (part of speech and example combined into the definition line, e.g. "verb to watch carefully. \"Observe what happens.\""); four popover themes — Light, Sepia, Dark, and Match system — applied instantly. | **Published** — latest in the store (maintainer, 2026-12-07) |
 | 1.0.3 | 2026-11-26 | Optional Merriam-Webster Learner's Dictionary: paste your free API key (dictionaryapi.com) in settings and a "Learner's dictionary" section shows alongside the offline definition — full-sentence, learner-friendly definitions displayed simultaneously, Apple-Dictionary-style. (1.0.4/1.0.5 were internal iterations of this feature, never uploaded.) | Pending upload |
 | 1.0.2 | 2026-11-24 | Non-English words are never tagged: unlisted words now validate against the bundled WordNet lexicon (77,561 lemmas, offline). | Pending upload |
 | 1.0.1 | 2026-11-23 | Quiet tagging default (Learning/Unknown + beyond-corpus words; Study pass elevates to the full band; "Tag density" setting keeps legacy marking). Synonyms row in the popover (WordNet synsets, offline). Tappable rare words inside definitions + double-click any word in the popover + stacked lookups with ‹ Back. Larger headword. Correct-size manifest icons (16/48/128 px). | Pending upload |
@@ -181,8 +182,8 @@ https://github.com/tanbamboo/immerseword
   hand): it stages `dist/`, strips the `key` member from the staged manifest —
   the dashboard rejects any upload containing `key` (`bug-2026-11-16-002`) —
   and writes `immerseword-<version>.zip` at the repo root —
-  `immerseword-1.0.4-rc1.zip` is a test build (never upload it),
-  `immerseword-1.0.4.zip` the store artifact. The zip contains
+  `immerseword-1.0.5-rc1.zip` is a test build (never upload it),
+  `immerseword-1.0.5.zip` the store artifact. The zip contains
   only extension files (no `.git/`, `node_modules/`, `tests/`, `scripts/`,
   `docs/`, `store/`).
 - `public/manifest.json` pins a dev `key` for a stable unpacked-load ID (the

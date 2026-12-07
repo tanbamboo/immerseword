@@ -1,8 +1,8 @@
 /**
  * Version policy (AGENTS.md "Releases & external APIs", ADR-0009, SIP-019).
  *
- * `package.json` carries the full version label: "1.0.4" for a Chrome Web
- * Store release, "1.0.4-rc1", "-rc2", … for a test build handed to the
+ * `package.json` carries the full version label: "X.Y.Z" for a Chrome Web
+ * Store release, "X.Y.Z-rc1", "-rc2", … for a test build handed to the
  * maintainer. Chrome accepts only dot-separated integers in the manifest's
  * `version` (verified: it refuses to load "1.0.4-rc1"), so the manifest
  * keeps the numeric part and a candidate's label travels in `version_name`,
@@ -12,14 +12,14 @@
 const VERSION_RE = /^(\d+(?:\.\d+){0,3})(?:-rc(\d+))?$/;
 
 /**
- * Splits a `package.json` version into its manifest `core` ("1.0.4") and
+ * Splits a `package.json` version into its manifest `core` ("1.0.5") and
  * candidate number (`null` for a store release). Anything else throws.
  */
 export function parseVersion(version) {
   const match = VERSION_RE.exec(String(version ?? '').trim());
   if (!match) {
     throw new Error(
-      `Unsupported version ${JSON.stringify(version)} — expected "1.0.4" (store release) or "1.0.4-rc1" (test build)`,
+      `Unsupported version ${JSON.stringify(version)} — expected "1.0.5" (store release) or "1.0.5-rc1" (test build)`,
     );
   }
   return { core: match[1], rc: match[2] === undefined ? null : Number(match[2]) };
@@ -53,7 +53,7 @@ export function stampManifest(manifest, version) {
   return stamped;
 }
 
-/** File name of the packaged artifact: `immerseword-1.0.4-rc1.zip` (test build) or `immerseword-1.0.4.zip` (store). */
+/** File name of the packaged artifact: `immerseword-1.0.5-rc1.zip` (test build) or `immerseword-1.0.5.zip` (store). */
 export function zipName(manifest) {
   return `immerseword-${manifest.version_name ?? manifest.version}.zip`;
 }

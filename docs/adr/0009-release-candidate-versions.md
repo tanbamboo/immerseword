@@ -5,10 +5,11 @@
 ## Context
 
 Test builds used to be handed over at the current version number ("test zip at
-1.0.4"), so a test build, the previous test build and the store artifact all
-carried the same version. The maintainer asked for explicit release candidates:
-a test build is `1.0.4-rc1`, and the final `1.0.4` exists only after their
-confirmation (SIP-019; the rule lives in AGENTS.md, "Releases & external APIs").
+1.0.4"), so a test build, the previous test build and the store artifact could
+all carry the same version. The maintainer asked for explicit release candidates:
+a test build is `X.Y.Z-rcN` (their example: `1.0.4-rc1`), and the final `X.Y.Z`
+exists only after their confirmation (SIP-019; the rule lives in AGENTS.md,
+"Releases & external APIs").
 
 The manifest's `version` is constrained by Chrome: dot-separated integers only.
 Verified by loading throwaway extensions through the e2e launcher —
@@ -28,8 +29,8 @@ with `"version_name": "1.0.4-rc1"` loads and `getManifest()` returns both.
    `version_name` into `dist/manifest.json`. A store build's manifest is
    byte-identical to `public/manifest.json`.
 4. **The artifact is named by the label.** `scripts/package.mjs` writes
-   `immerseword-1.0.4-rc1.zip` for a candidate and announces it as a test
-   build; `immerseword-1.0.4.zip` is the store zip.
+   `immerseword-X.Y.Z-rcN.zip` for a candidate and announces it as a test
+   build; `immerseword-X.Y.Z.zip` is the store zip.
 5. **The UI shows the label.** Options page and side panel print
    `version_name ?? version`, so the maintainer can tell which candidate is
    loaded.
@@ -43,6 +44,12 @@ with `"version_name": "1.0.4-rc1"` loads and `getManifest()` returns both.
 - Bumping to the final version is a one-line change in `package.json` (drop
   the suffix). Apart from that line and the absent `version_name`, the store
   build is the last candidate.
+- A candidate's base number `X.Y.Z` depends on the store's actual state, not
+  on the repository: the first candidate under this scheme was initially cut
+  as `1.0.4-rc1` on the strength of a stale "Pending upload" row in
+  CHROMEWEBSTORE.md, and re-cut as `1.0.5-rc1` when the maintainer reported
+  1.0.4 live. AGENTS.md therefore says to ask when the Version History does
+  not settle it.
 - `parseVersion`, `stampManifest` and `zipName` live in `scripts/version.mjs`
   as pure functions, unit-tested like the packaging helpers.
 

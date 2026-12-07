@@ -12,7 +12,7 @@
  *   3. sanity-check: staged manifest still parses and matches dist/ on
  *      every other top-level member, version included
  *   4. zip the staging dir → immerseword-<version>.zip at the repo root
- *      (ADR-0009: "1.0.4-rc1" names a test build, "1.0.4" the store zip)
+ *      (ADR-0009: "1.0.5-rc1" names a test build, "1.0.5" the store zip)
  *
  * Run via `npm run package` (builds first).
  */

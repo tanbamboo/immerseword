@@ -85,8 +85,8 @@ export function assertBuilt() {
 }
 
 /**
- * The built extension's version label — "1.0.4-rc1" for a test build,
- * "1.0.4" for a store build (ADR-0009: the build stamps a candidate's label
+ * The built extension's version label — "1.0.5-rc1" for a test build,
+ * "1.0.5" for a store build (ADR-0009: the build stamps a candidate's label
  * into the manifest's `version_name`).
  */
 export function builtVersionLabel() {

@@ -64,7 +64,7 @@ async function main() {
 
 /**
  * ADR-0009: the build owns the manifest's `version_name`. `package.json`
- * holds the full label; a release candidate's suffix ("1.0.4-rc1") is
+ * holds the full label; a release candidate's suffix ("1.0.5-rc1") is
  * stamped into the copied manifest, since Chrome accepts only dot-separated
  * integers in `version`. A store release leaves the copy untouched.
  */
