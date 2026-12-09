@@ -878,3 +878,15 @@ PR merges. Append-only — never rewrite a merged proposal.
   `1.0.5` cut in PR-54 (`pr/54-release-1-0-5`): `package.json` → `1.0.5`,
   store zip `immerseword-1.0.5.zip`, and the Version History row carrying
   the release note. The upload itself stays with the maintainer.
+- **Addendum (2026-12-09) — the Version History is for store releases
+  only.** The maintainer directed: "in the `CHROMEWEBSTORE.md` file, please
+  ONLY add release versions into it(end user cares), NEVER for rcN test
+  versions(only developer cares, they can find out from git log). and sort
+  from oldest to newest, newest always append at the last." PR-55
+  (`pr/55-version-history-releases-only`) removes the `1.0.5-rc1` row the
+  outcome above had added, orders the table 1.0.0 → 1.0.5, and moves the
+  convention into AGENTS.md "Releases" (the last `-rcN` of a version is
+  now looked up in `git log -- package.json`). The same message reported
+  "version 1.0.5 has been submitted to chrome web store, and is pending
+  review" — the 1.0.5 row reads **Submitted — pending review** until the
+  maintainer reports publication.

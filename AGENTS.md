@@ -61,14 +61,21 @@ When the user requests a new feature:
 
 - **Test builds are release candidates**: a build handed to the maintainer
   for testing is versioned `X.Y.Z-rc1`, then `-rc2`, `-rc3`, … for every
-  further test build (e.g. `1.0.5-rc1`) — never a final version number.
-  `X.Y.Z` is the next unreleased version. Check the Version History in
-  `CHROMEWEBSTORE.md`; when it does not settle whether the current version
-  is already in the store, ask. Reuse a final version that is not yet in
-  the store, continuing its `-rc` numbering; otherwise take the next patch
-  unless the maintainer names the version. The PR whose result is to be
-  tested sets the label in `package.json` and moves
+  further test build (e.g. `1.0.6-rc1`) — never a final version number.
+  `X.Y.Z` is the next unreleased version. The last row of the Version
+  History is the latest store release. Reuse a version whose row is still
+  **Pending upload**, continuing its `-rc` numbering (`git log --
+  package.json` has the last one used); otherwise take the next patch
+  unless the maintainer names the version. When the table does not settle
+  whether a version is already in the store, ask. The PR whose result is
+  to be tested sets the label in `package.json` and moves
   `public/manifest.json`'s `version` along when `X.Y.Z` changes.
+- **`CHROMEWEBSTORE.md` tracks store releases only** — what end users
+  get. Never add a test build (`-rcN`) to it; developers find those in
+  git history. Its Version History is ordered oldest to newest: append a
+  new version as the last row when its store zip is cut, and update that
+  row's status as the maintainer reports (Pending upload → Submitted —
+  pending review → Published).
 - **Final bumps are manual**: the final `X.Y.Z` (e.g. `1.0.5`) and the
   Chrome Web Store zip cut from it come only after the maintainer confirms
   the test version is OK — their confirmation is the go-ahead. An `-rc`
