@@ -873,3 +873,8 @@ PR merges. Append-only — never rewrite a merged proposal.
   byte-identical to `public/` and packages as "store zip". Cut
   `1.0.5-rc1` (`immerseword-1.0.5-rc1.zip`) — awaiting the maintainer's
   confirmation; the final 1.0.5 bump is NOT done.
+- **Released (2026-12-09):** the maintainer confirmed the candidate ("I
+  tested 1.0.5-rc1, it works") — the go-ahead the rule defines. Final
+  `1.0.5` cut in PR-54 (`pr/54-release-1-0-5`): `package.json` → `1.0.5`,
+  store zip `immerseword-1.0.5.zip`, and the Version History row carrying
+  the release note. The upload itself stays with the maintainer.
