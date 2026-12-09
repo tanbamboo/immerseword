@@ -804,3 +804,10 @@ merges. Append-only — never rewrite a merged proposal.
   recorded payload should replace the fixture. Cache bumped v4 → v5 so
   mislabeled MW entries refresh on demand. Version NOT bumped — test zip
   at 1.0.4.
+- **Addendum (2026-12-09):** the maintainer verified the fix on the live
+  API with the `1.0.5-rc1` build — "I tested 1.0.5-rc1, it works" — and
+  chose not to share the key ("so I don't need to give you the
+  Merriam-Webster api key"). No recorded payload will therefore replace
+  the fixture: it stays documented-shape + vendor-web content, now backed
+  by the maintainer's live check. The "…his eye ." closing-markup artifact
+  noted above remains unfiled — it waits for the maintainer's go-ahead.
