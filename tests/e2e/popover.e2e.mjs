@@ -1113,4 +1113,57 @@ export const tests = [
       });
     },
   },
+  {
+    name: '"mingling" is tagged under its base "mingle", never as "ming"; a click opens "mingle" (SBFP-018)',
+    async run() {
+      await withHarness(async ({ browser, baseUrl }) => {
+        const extensionId = (await import('./harness.mjs')).getExtensionId(browser);
+        const panel = await (await import('./harness.mjs')).openExtensionPage(
+          browser,
+          extensionId,
+          'sidepanel/sidepanel.html',
+        );
+        await panel.evaluate(() =>
+          chrome.storage.local.set({
+            'iw:dictCache6': {
+              mingle: { e: { lemma: 'mingle', senses: [{ partOfSpeech: 'verb', definition: 'to intermix' }] } },
+            },
+          }),
+        );
+        await panel.close();
+
+        await setSyncSettings(browser, { tagDensity: 'full' });
+        const page = await browser.newPage();
+        const watcher = watchPage(page, 'inflection');
+        await page.goto(`${baseUrl}/inflection.html`, { waitUntil: 'load' });
+        await page.waitForFunction(() => document.querySelectorAll('span.iw-word').length >= 4, {
+          timeout: 10_000,
+          polling: 200,
+        });
+        const tags = await page.evaluate(() =>
+          [...document.querySelectorAll('span.iw-word')].map((s) => `${s.textContent}[${s.dataset.lemma}:${s.dataset.iwStatus}]`),
+        );
+        // Each base is beyond the corpus (a candidate under the quiet rule
+        // too); the short words one letter shorter than the stem must never appear.
+        for (const expected of ['mingling[mingle:candidate]', 'kindled[kindle:candidate]', 'startling[startle:candidate]', 'rustling[rustle:candidate]']) {
+          assert.ok(tags.includes(expected), `missing ${expected} in ${JSON.stringify(tags)}`);
+        }
+        for (const wrong of ['ming', 'kind', 'start', 'rust', 'nest']) {
+          assert.ok(!tags.some((t) => t.includes(`[${wrong}:`)), `"${wrong}" tagged: ${JSON.stringify(tags)}`);
+        }
+
+        await page.evaluate(() => {
+          document.querySelector('span.iw-word[data-lemma="mingle"]').click();
+        });
+        await page.waitForFunction(
+          () =>
+            document.getElementById('iw-popover-host')?.shadowRoot?.querySelector('.card .head .lemma')?.textContent ===
+            'mingle',
+          { timeout: 15_000, polling: 200 },
+        );
+        watcher.assertClean();
+        await page.close();
+      });
+    },
+  },
 ];

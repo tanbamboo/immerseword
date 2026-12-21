@@ -273,3 +273,16 @@ report's arrival time in session.)*
 > it works, but after click "shark up" from "Phrases with shake" section,
 > click the button "+" in that popover window should record this phrase but
 > not word "shake"
+
+---
+
+## bug-2026-12-21-002 — "mingling" is looked up as "ming" instead of "mingle"
+
+**Recorded:** 2026-12-21 11:53 +0800
+**Source:** user report (ZCode session — sentence quoted; a second report on the `1.0.6-rc` builds)
+**Status:** fixed — PR-58 (`pr/58-lemmatizer-truncated-stem`); see SBFP-018
+
+**Raw report:**
+
+> it still failed to process word "mingling" in "After the pre-event mingling
+> was over", it look up for the word "ming" but "mingle"

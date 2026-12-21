@@ -96,6 +96,16 @@ describe('frequency index over real bundled data', () => {
     expect(index.isRarerThan('study', '2k')).toBe(false);
     expect(index.isRarerThan('serendipity', '20k')).toBe(true); // absent → rare
   });
+
+  it('resolves "mingling" to its base, not to the listed short word (SBFP-018)', async () => {
+    const { readFile } = await import('node:fs/promises');
+    const words = JSON.parse(await readFile('public/data/frequency.json', 'utf8')) as string[];
+    const index = createFrequencyIndex(words, (s) => createLemmatizer({ knownLemmas: new Set(words) }).lemma(s));
+    expect(words).toContain('ming'); // rank 14,790 — the trap
+    expect(words).not.toContain('mingle');
+    expect(index.resolveForm('mingling')).toBe('mingle'); // was "ming"
+    expect(index.rankOf('mingling')).toBe(0); // its base is beyond the corpus → a quiet-rule candidate
+  });
 });
 
 describe('bundled English lexicon (SBFP-011)', () => {
