@@ -32,7 +32,7 @@ audio file is requested — no identifiers, nothing else.
 
 If you paste a Merriam-Webster API key in Settings, lookups that both the
 offline dictionary and the free dictionary fallback could not answer are
-sent to `api.dictionaryapi.com` (the word and your key, nothing else).
+sent to `api.dictionaryapi.com` (the word or phrase and your key, nothing else).
 The key is stored only on this device, never synced, and never included
 in exported data. Remove it any time and this request never happens.
 
@@ -41,7 +41,9 @@ in exported data. Remove it any time and this request never happens.
 ImmerseWord bundles an offline dictionary for the most frequent English
 words. When you look up a word that is **not** in the offline dictionary and
 online fallback is enabled, the extension sends that single word to the free
-Dictionary API (`api.dictionaryapi.dev`) to fetch its definition. Nothing
+Dictionary API (`api.dictionaryapi.dev`) to fetch its definition. A phrase you
+open from the "Phrases with this word" row goes the same way, as the few
+dictionary words it is made of. Nothing
 else is sent — no page content, no identifiers, no browsing data. You can
 turn this off at any time in Settings ("Online dictionary fallback") for a
 fully offline extension.

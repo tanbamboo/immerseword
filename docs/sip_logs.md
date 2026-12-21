@@ -890,3 +890,173 @@ PR merges. Append-only — never rewrite a merged proposal.
   "version 1.0.5 has been submitted to chrome web store, and is pending
   review" — the 1.0.5 row reads **Submitted — pending review** until the
   maintainer reports publication.
+
+---
+
+## SIP-020 — "Phrases with this word" row on a word's card
+
+- **Requested:** 2026-12-21 (`feat-2026-12-21-001`)
+- **Motivation:** the question that opened the session — "is it a good
+  idea to support phrase in ImmerseWord? … 'shake something up'" — exposed
+  a blind spot of the per-word model. In "maybe I needed to shake
+  something up in my life" nothing is tagged at the defaults (*shake* is
+  rank 8,124, inside the 5k band; the quiet rule marks only words beyond
+  the 20k list), the right-click menu offers `Look up "shake something
+  up"` but sends the first word (*shake* — "building material used as
+  siding or roofing"), and neither *shake* nor *up* leads to the meaning
+  ("to make many changes in something"). A learner cannot flag a phrase
+  they do not recognise; they can only discover it from a word they do
+  know. The Learner's Dictionary already answers that: its entry for
+  *shake* defines *shake down*, *shake out*, *shake up*, *shake a leg*,
+  *fair shake* … as "defined run-on phrases", and one response carries
+  all of them. This SIP builds the discovery path proposed at the end of
+  that analysis — a row on a word's card listing those phrases, each one
+  tap from its definition. Phrase *tagging* and phrase *selection* lookup
+  are deliberately out of scope (scope item 5).
+- **Sources (vendor-verified, per the AGENTS.md documentation rule; all
+  read 2026-12-21):**
+  - JSON structure reference (dictionaryapi.com/products/json): §2.1
+    `meta.id` "consists of the headword, and in homograph entries, an
+    appended colon and homograph number"; `meta.stems` "lists all of the
+    entry's headwords, variants, inflections, undefined entry words, and
+    defined run-on phrases. Each stem string is a valid search term that
+    should match this entry" (the "battle:2" sample lists "battle it
+    out", "battled it out" …); §2.19 `dros` — "A defined run-on phrase is
+    an expression or phrasal verb formed from the headword", members
+    `drp` + required `def`; §4.7 phrasal verbs, whose sample prints a
+    phrase with a slash alternative: `"drp": "act on\/upon"`.
+  - The same dictionary on the web (britannica.com/dictionary/shake):
+    under the verb, "shake down", "shake out" and "shake up" — "shake
+    (something) up or shake up (something): to make many changes in
+    (something, such as a company or organization)", "The coach shook
+    things up by hiring new assistants."; under the noun, "fair shake",
+    "in two shakes", "no great shakes". britannica.com/dictionary/observe
+    has none (hence the seeded row in the e2e spec).
+  - dictionaryapi.dev, recorded live: `shake up` answers four verb
+    senses under one "verb" meaning ("To agitate by shaking." … "To
+    reorganize, to make reforms in.").
+  - **Not verified — no key (SBFP-016 precedent):** the live response to
+    a multi-word query. The reference makes a run-on phrase a valid
+    search term, and the FAQ page (dictionaryapi.com/info/
+    frequently-asked-questions) documents no encoding for spaces, so the
+    request keeps the `encodeURIComponent` the tier already applies (a
+    space becomes `%20`). The maintainer's test of the candidate is the
+    live check.
+- **Scope:**
+  1. `DictionaryEntry.phrases?: string[]` — the defined run-on phrases of
+     the headword's own entries, every homograph included ("shake" the
+     verb and "shake:2" the noun), in dictionary order, deduped, ≤8. Only
+     phrases that answer with a sense of their own are listed, so each
+     one can be tapped.
+  2. Popover: a **"Phrases with shake"** row — plain inline words like
+     the synonyms row (SIP-006) — at the end of the Learner's section. A
+     tap opens the phrase over the current entry (stacked, ‹ Back —
+     SIP-008), where the Learner's section shows that phrase's own
+     definition. When the chain itself answered from Merriam-Webster
+     (no Learner's section), the row sits on the main card after the
+     senses. For a word that is a form of another ("affluence" →
+     "affluent", SBFP-016) the row names the parent.
+  3. A tapped phrase is a lookup term like any word: the automatic chain
+     fills the main card (dictionaryapi.dev), the Learner's section
+     answers from the run-on's `def`. Two service changes make that work:
+     (a) a slash phrase ("act on/upon") is matched by either alternative
+     and tapped as the first; (b) the dev normalizer, which keeps one
+     definition per part of speech, keeps definitions up to the
+     three-sense cap for a phrase — a phrasal verb files every sense
+     under one POS.
+  4. Cache bumped v5 → v6: v5 entries predate the row and never gain it.
+  5. Not in scope, deliberately: **tagging** phrases (the tagger wraps
+     single tokens; vocabulary is keyed by one lemma; no phrase
+     frequency list exists for the candidate rule; marking every "look
+     at" would break SIP-010), **selecting** a phrase for lookup (the
+     context menu still sends the first word — a separate request if
+     wanted), and idioms the Learner's Dictionary does not file as
+     run-ons. No key configured → no row, as for the Learner's section.
+- **UX sketch** (illustrative; core senses and synonyms are the bundled
+  data, the Learner's text is the vendor's web entry):
+
+  ```
+  shake   +   ✕
+  NOUN   building material used as siding or roofing
+  VERB   move or cause to move back and forth
+         “The chemist shook the flask vigorously”
+  ─ Learner's dictionary · Merriam-Webster ──────────────────
+  shake  /ˈʃeɪk/  🔊 US
+  verb   to move sometimes violently back and forth …
+  PHRASES WITH SHAKE
+  shake down, shake out, shake up, shake a leg, fair shake
+  Synonyms
+  shingle, milkshake, trill, agitate, …
+  [ Known ] [ Learning ] [ Unknown ] [ Ignore ]
+  ```
+
+  Tapping **shake up**:
+
+  ```
+  ‹ Back   shake up   +   ✕
+  VERB   To agitate by shaking.
+         “If you shake up a can of cola and then open, you get an explosion.”
+  VERB   To restore to its original shape by shaking.
+  VERB   To upset or distress (a person).
+  ─ Learner's dictionary · Merriam-Webster ──────────────────
+  shake up
+  to upset (someone); to shock or frighten (someone)
+  “The accident shook up both drivers.”
+  to make many changes in (something, such as a company or organization)
+  “The coach shook things up by hiring new assistants.”
+  ```
+- **Technical approach:** `src/shared/phrase.ts` — `phraseForms`, the
+  searchable forms of a displayed phrase ("act on/upon" → "act on", "act
+  upon"), shared by the service (run-on matching) and the popover (what a
+  tap sends). `normalizeMwLearnersEntry` collects the phrases from every
+  returned entry whose id is the headword (with or without its `:N`) and
+  returns a phrase's own entry without a row. `normalizeApiEntry` keeps
+  up to three definitions per meaning for a multi-word lemma. The
+  popover's synonyms row is generalised into `wordRow(kind, heading,
+  words)`, used for both rows.
+- **Test plan:** unit — `phraseForms` (plain, slash, multi-word); a shake
+  fixture in the documented shape with the vendor's web content: the row
+  lists the verb's and the noun's run-ons in dictionary order, skips an
+  entry that is not the headword, skips a run-on without plain-text
+  senses, dedupes, caps at 8; a form of a headword carries the
+  headword's phrases; looking a phrase up returns its own entry with no
+  row; "act on" and "act upon" both match "act on/upon"; a phrase
+  reaches both online tiers intact (request URLs pinned, `%20` for the
+  space); the recorded live "shake up" body yields three verb senses
+  while a single word keeps one per POS. Popover — the row inside the Learner's section with its header; a tap
+  navigates to the phrase and Back restores the row; a slash phrase
+  displays as printed and taps as its first form; form-of names the
+  parent; no row without phrases or without a key; a main-card row for a
+  `mw`-sourced entry. e2e — the cache seeded (a key, a Learner's entry
+  carrying phrases, answers for the phrase): the row renders, a tap
+  opens the phrase with ‹ Back, Back returns to the word. Gates green.
+- **Risks / edge cases:**
+  - **Unrecorded payload.** No live response to a multi-word query could
+    be recorded (no key). Should the API not answer a `%20` query, a tap
+    degrades to today's behaviour for an unknown term — the main card
+    from dictionaryapi.dev when it has the phrase, otherwise "no
+    definition found", and no Learner's section. An SBFP carrying the
+    recorded response then fixes the encoding.
+  - `phraseForms` does not anticipate a `drp` printed with a placeholder
+    in parentheses or a slash inside a multi-word alternative ("be/get
+    tired of"); none is documented. Such a phrase would list, and tap to
+    a miss.
+  - The row is only as good as the Learner's Dictionary's run-ons: a
+    word without any ("observe") shows no row; an idiom filed as its own
+    headword ("shake-up", "piece of cake") is not a run-on and does not
+    appear.
+  - The dev tier caps a phrase at three senses in dictionary order ("To
+    reorganize, to make reforms in." is the fourth of "shake up") — the
+    PRD's "up to 3 senses" rule; the Learner's section carries the sense
+    the reader needs.
+  - A phrase is saved under itself as a vocabulary key ("shake up"): it
+    appears in the vocabulary browser and the export, and is never
+    tagged on a page (the tagger is per-token).
+  - The cache bump orphans every cached entry once; they refill on
+    demand.
+- **Docs:** PRD F2 bullet; ADR-0002 amendment; PRIVACY.md and the store
+  listing's data-use table (a lookup term may now be a phrase).
+- **Release candidate:** `1.0.6-rc1` — 1.0.5 is "Submitted — pending
+  review" in CHROMEWEBSTORE.md, so the next patch is the unreleased
+  version (AGENTS.md "Releases").
+- **Outcome:** appended when the PR merges.

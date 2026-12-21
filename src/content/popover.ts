@@ -6,6 +6,7 @@
  */
 
 import type { DictionaryEntry, DictionarySense, WordStatus } from '../shared/types';
+import { phraseForms } from '../shared/phrase';
 import type { VocabEntry, VocabExample, VocabStore } from '../shared/vocab';
 import { extractSentence } from './sentence';
 
@@ -132,15 +133,21 @@ const STYLE = `
   .met-src { font-size: 10.5px; color: var(--iw-faint); margin: 1px 0 0; }
   .syn { margin-top: 10px; }
   .syn-h { font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.05em; color: #9aa5b1; }
+  /* SIP-020: "Phrases with shake" closes the Learner's section. */
+  .phr { margin-top: 8px; }
+  .phr-h {
+    font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.05em;
+    color: var(--iw-faint);
+  }
   /* SIP-006: plain inline words — no tag chrome; hover underlines (layout-stable). */
-  .syn-w {
+  .syn-w, .phr-w {
     display: inline; margin: 0; padding: 0;
     border: 0; background: none; border-radius: 0;
     font: inherit; font-size: 12.5px; color: var(--iw-accent-deep); cursor: pointer;
   }
-  .syn-w::after { content: ", "; color: var(--iw-muted); }
-  .syn-w:last-child::after { content: ""; }
-  .syn-w:hover { text-decoration: underline; color: var(--iw-accent); }
+  .syn-w::after, .phr-w::after { content: ", "; color: var(--iw-muted); }
+  .syn-w:last-child::after, .phr-w:last-child::after { content: ""; }
+  .syn-w:hover, .phr-w:hover { text-decoration: underline; color: var(--iw-accent); }
   /* SIP-007: tappable definition words — dotted like page candidate marks. */
   .def-w {
     display: inline; margin: 0; padding: 0;
@@ -389,24 +396,39 @@ export function createPopover(deps: PopoverDeps) {
     return `${host} · ${new Date(example.capturedAt).toISOString().slice(0, 10)}`;
   }
 
-  /** SIP-005: thesaurus row — tapping a chip looks that word up. */
-  function synonymsSection(words: string[]): HTMLElement {
+  /**
+   * SIP-005/006: a row of plain inline words under a small heading —
+   * synonyms, or the phrases the dictionary defines at a headword
+   * (SIP-020). A tap looks the word up, stacked over the current entry.
+   */
+  function wordRow(kind: 'syn' | 'phr', heading: string, words: string[]): HTMLElement {
     const section = document.createElement('div');
-    section.className = 'syn';
+    section.className = kind;
     const header = document.createElement('div');
-    header.className = 'syn-h';
-    header.textContent = 'Synonyms';
+    header.className = `${kind}-h`;
+    header.textContent = heading;
     section.append(header);
     for (const word of words) {
       const chip = document.createElement('button');
       chip.type = 'button';
-      chip.className = 'syn-w';
+      chip.className = `${kind}-w`;
       chip.textContent = word;
       chip.title = `Look up “${word}”`;
-      chip.addEventListener('click', () => void navigate(word));
+      // A phrase is tapped as its first plain form ("act on/upon" → "act on").
+      const target = kind === 'phr' ? (phraseForms(word)[0] ?? word) : word;
+      chip.addEventListener('click', () => void navigate(target));
       section.append(chip);
     }
     return section;
+  }
+
+  /**
+   * SIP-020: "Phrases with shake" — named for the headword the phrases are
+   * formed from, which for a form of another word is that word.
+   */
+  function phrasesRow(entry: DictionaryEntry): HTMLElement | null {
+    if (!entry.phrases?.length) return null;
+    return wordRow('phr', `Phrases with ${entry.formOf?.of ?? entry.lemma}`, entry.phrases);
   }
 
   /** SIP-007: appends text with tappable unknown-word tokens as buttons. */
@@ -524,6 +546,8 @@ export function createPopover(deps: PopoverDeps) {
       for (const sense of result.entry.senses.slice(0, 3)) {
         renderSenseBlock(section, sense, result.entry.lemma);
       }
+      const phrases = phrasesRow(result.entry);
+      if (phrases) section.append(phrases);
     } else if (result.reason === 'rejected') {
       state.textContent =
         "The Merriam-Webster key was rejected — check the Learner's dictionary section on the options page.";
@@ -613,12 +637,17 @@ export function createPopover(deps: PopoverDeps) {
     // SIP-015: simultaneous sources — the Learner's section mounts below
     // the definitions when a key is configured and this entry is not
     // already the learner's answer.
-    if (deps.lookupLearners && (deps.hasLearnersKey?.() ?? true) && source !== 'mw') {
-      void attachLearners(entry.lemma ?? lemma);
+    const learnersSection = !!deps.lookupLearners && (deps.hasLearnersKey?.() ?? true) && source !== 'mw';
+    // SIP-020: the phrases are the Learner's dictionary's — the main card
+    // carries the row only when no Learner's section will.
+    if (!learnersSection) {
+      const phrases = phrasesRow(entry);
+      if (phrases) card.append(phrases);
     }
+    if (learnersSection) void attachLearners(entry.lemma ?? lemma);
 
     if (entry.synonyms?.length) {
-      card.append(synonymsSection(entry.synonyms));
+      card.append(wordRow('syn', 'Synonyms', entry.synonyms));
     }
 
     if (vocabEntry?.examples?.length) {

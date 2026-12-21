@@ -269,3 +269,22 @@ Analysis and implementation live in [../sip_logs.md](../sip_logs.md).
 > add a new rule: when release test versions, please release in version
 > number like 1.0.4-rc1. after I confirmed the test versions is OK, then
 > bump version number and then release for chrome web store like 1.0.4.
+
+---
+
+## feat-2026-12-21-001 — "phrases with this word" row on a word's card
+
+**Recorded:** 2026-12-21 10:02 +0800
+**Source:** user request (ZCode session)
+**Status:** in progress — see SIP-020
+
+**Raw request:**
+
+> "phrases with this word" seems a good idea, let's try it
+
+**Context — the question that opened the same session (verbatim), which
+the request answers by picking the "phrases with this word" option:**
+
+> is it a good idea to support phrase  in ImmerseWord? such as when I
+> read the sentence "maybe I needed to shake something up in my life.",
+> i want to know the meaning of the phrase "shake something up".

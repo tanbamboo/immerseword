@@ -9,6 +9,7 @@
  */
 
 import { createLemmatizer } from '../shared/lemmatizer';
+import { phraseForms } from '../shared/phrase';
 import type { DictionaryEntry, DictionarySense, IwSettings } from '../shared/types';
 
 /** dict-core.json value (SIP-005): lemma → senses + same-synset synonyms. */
@@ -58,10 +59,9 @@ export interface FetchLike {
   }>;
 }
 
-// v5 (SBFP-016): v4 holds MW entries labeled with the looked-up word that
-// belong to a parent headword (derived forms, "affluence" → "affluent") —
-// the bump refreshes them on demand.
-const CACHE_KEY = 'iw:dictCache5';
+// v6 (SIP-020): v5 entries predate the "phrases with this word" row and
+// never gain it — the bump refetches Merriam-Webster's entries on demand.
+const CACHE_KEY = 'iw:dictCache6';
 const CACHE_CAP = 2_000;
 const CACHE_PRUNE = 400; // dropped from the oldest end when cap is exceeded
 const NEGATIVE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
@@ -293,15 +293,20 @@ export function normalizeApiEntry(lemma: string, body: unknown): DictionaryEntry
   const rawSyns: string[] = [];
   for (const meaning of first.meanings ?? []) {
     rawSyns.push(...(meaning.synonyms ?? []));
-    const def = meaning.definitions?.[0];
-    if (!def?.definition) continue;
-    rawSyns.push(...(def.synonyms ?? []));
-    const sense: DictionarySense = {
-      partOfSpeech: meaning.partOfSpeech,
-      definition: def.definition,
-    };
-    if (def.example) sense.example = def.example;
-    senses.push(sense);
+    // SIP-020: a word keeps its first definition per part of speech; a
+    // phrase files every sense under one part of speech ("shake up" has
+    // four verb senses), so it keeps definitions up to the cap.
+    const defs = /\s/.test(lemma) ? (meaning.definitions ?? []).slice(0, 3) : [meaning.definitions?.[0]];
+    for (const def of defs) {
+      if (!def?.definition || senses.length >= 3) break;
+      rawSyns.push(...(def.synonyms ?? []));
+      const sense: DictionarySense = {
+        partOfSpeech: meaning.partOfSpeech,
+        definition: def.definition,
+      };
+      if (def.example) sense.example = def.example;
+      senses.push(sense);
+    }
     if (senses.length >= 3) break;
   }
   if (senses.length === 0) return null;
@@ -350,6 +355,10 @@ export function normalizeApiEntry(lemma: string, body: unknown): DictionaryEntry
  * ("affluent", which files it as an undefined run-on `uros[].ure`). The
  * entry is therefore located by id, and a query that is not the headword
  * is reported through `formOf` instead of being labeled as the headword.
+ *
+ * SIP-020: a headword's entry also carries `phrases` — the defined run-on
+ * phrases of its own entries — and a lookup of one of them returns that
+ * phrase's own senses, without a row.
  */
 /** SIP-018: builds the audio URL per MW's documented rule. */
 export function mwAudioUrl(name: string): string {
@@ -510,6 +519,30 @@ function pronounce(target: { phonetic?: string; audio?: string[] }, prs: MwPr[] 
   if (audio.length > 0) target.audio = audio;
 }
 
+const PHRASES_CAP = 8; // SIP-020: the phrases row's length, like the synonym cap
+
+/**
+ * SIP-020: the defined run-on phrases of the headword's own entries —
+ * every homograph ("shake" the verb, "shake:2" the noun) — in dictionary
+ * order. Only phrases that answer with a sense of their own are listed,
+ * so each one can be tapped.
+ */
+function runOnPhrases(entries: MwEntry[], headword: string): string[] {
+  const phrases: string[] = [];
+  if (!headword) return phrases;
+  for (const entry of entries) {
+    if (mwWord(entry.meta?.id) !== headword) continue;
+    for (const dro of entry.dros ?? []) {
+      const phrase = mwWord(dro.drp ?? '');
+      if (!phrase || phrases.includes(phrase)) continue;
+      if (mwSenses(dro.def, dro.fl).length === 0) continue;
+      phrases.push(phrase);
+      if (phrases.length >= PHRASES_CAP) return phrases;
+    }
+  }
+  return phrases;
+}
+
 export function normalizeMwLearnersEntry(lemma: string, body: unknown): DictionaryEntry | null {
   const word = mwWord(lemma);
   if (!Array.isArray(body) || word.length === 0) return null;
@@ -522,8 +555,9 @@ export function normalizeMwLearnersEntry(lemma: string, body: unknown): Dictiona
     entries[0];
   if (!chosen) return null;
 
-  // A defined run-on phrase ("the apple of someone's eye") is an entry of its own.
-  const dro = chosen.dros?.find((d) => mwWord(d.drp) === word);
+  // A defined run-on phrase ("the apple of someone's eye") is an entry of
+  // its own — "act on/upon" answers to either alternative (SIP-020).
+  const dro = chosen.dros?.find((d) => phraseForms(d.drp ?? '').includes(word));
   if (dro) {
     const senses = mwSenses(dro.def, dro.fl);
     if (senses.length === 0) return null;
@@ -539,6 +573,9 @@ export function normalizeMwLearnersEntry(lemma: string, body: unknown): Dictiona
   // Where the word lives in the entry decides whose pronunciation is whose
   // and how it relates to the headword (SBFP-016).
   const headword = mwWord(chosen.hwi?.hw) || mwWord(chosen.meta?.id);
+  // SIP-020: the phrases the dictionary defines at the headword ride along.
+  const phrases = runOnPhrases(entries, headword);
+  if (phrases.length > 0) entry.phrases = phrases;
   const uro = chosen.uros?.find((u) => mwWord(u.ure) === word);
   const inflection = chosen.ins?.find((i) => mwWord(i.if) === word);
   const variant =
