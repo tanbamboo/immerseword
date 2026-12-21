@@ -811,3 +811,81 @@ merges. Append-only — never rewrite a merged proposal.
   the fixture: it stays documented-shape + vendor-web content, now backed
   by the maintainer's live check. The "…his eye ." closing-markup artifact
   noted above remains unfiled — it waits for the maintainer's go-ahead.
+
+---
+
+## SBFP-017 — "+" on a phrase from the "Phrases with" row seemed to record the word, not the phrase
+
+- **Reported:** 2026-12-21 (`bug-2026-12-21-001`, while testing the
+  `1.0.6-rc1` candidate of SIP-020)
+- **Symptom:** after tapping *shake up* in "Phrases with shake" and
+  clicking "+", *shake* appears recorded — Unknown in the vocabulary,
+  amber on the page — and nothing in the popover says the sentence went to
+  the phrase.
+- **Root cause (reproduced in the built rc in Chrome, with the report's
+  own sentence, through the double-click path):** "+" is not at fault —
+  the example is stored under **shake up**, and *shake* keeps none. Two
+  other things produce the impression:
+  1. **The lookup of the route word flags it.** `bumpLookup` gives a
+     first-seen word `status: 'unknown'`, and the content script's storage
+     listener treats that as a classification: *shake* joins the
+     vocabulary as Unknown and every *shake*/*shook* on the page turns
+     amber — the moment *shake* is opened, before the phrase is tapped.
+     ADR-0003 calls `unknown` "the default when a candidate is first
+     classified" and the PRD ties a tap-flag to Pass 1 ("tap a word that
+     blocks understanding → flagged `unknown`"); the code applies it to
+     every lookup. SIP-020's premise is the opposite case — a word the
+     reader **knows**, opened only to reach a phrase — so in that flow the
+     rule records the wrong item.
+  2. **A recorded phrase is invisible in "Recently met".**
+     `appendHighlighted` marks the tokens that are forms of the lemma;
+     `isWordForm("shake up", token)` compares a single word and is never
+     true, so the phrase's sentence shows with no mark, where a recorded
+     word is highlighted.
+- **Scope decision, taken without the maintainer's answer:** the choice was
+  put to them on 2026-12-21 — change the lookup rule for every lookup,
+  confine the fix to the phrase flow, or leave the rule — and no answer
+  came back. The fix is confined to the reported flow, the least it
+  changes beyond the report; the lookup rule itself is unchanged and
+  stays open.
+- **Fix:**
+  - Recording a phrase that was opened from the "Phrases with" row — with
+    "+" or a status button — does not record the word it was reached
+    from. That word's **automatic** flag is removed: status `unknown`,
+    never classified (`timesSeen === 0`) and with no recorded example. Its
+    page tags are released and re-judged, and no session stat is counted.
+    A word the learner classified themselves, or recorded with "+", is
+    kept. Merely looking at a phrase changes nothing.
+  - "Recently met" highlights a phrase: every token that is a form of any
+    of its words ("shake … up", "shook … up") — the object may sit between
+    them.
+  - `VocabStore.remove`; `tagger.release(lemma)`; the storage listener
+    treats a vanished entry as a removal rather than a classification.
+- **Verification plan:** unit — the popover stores "+" under the phrase and
+  drops an automatic route flag, keeps a classified one and one with an
+  example, does the same on a status click, leaves everything alone
+  without an explicit action, and shows no active status on the route
+  word after ‹ Back; a phrase's example highlights its words' forms while
+  a word's example is unchanged; `remove`; `release` unwraps one lemma
+  and a rescan re-judges it. e2e — the SIP-020 flow through the seeded
+  cache: before "+", the route word is Unknown on the page; after, the
+  vocabulary holds the phrase with its example and not the word, the word
+  is a candidate again, and the example shows its words marked. Gates
+  green.
+- **Risks / edge cases:**
+  - A word flagged Unknown by lookups in earlier sessions is dropped too
+    when a phrase of it is recorded — it was never confirmed. A word
+    explicitly classified stays, and the UI has no way to un-classify it;
+    the same flow on such a word will still show it.
+  - Long idioms mark each of their words in the example ("the", "of" …).
+  - Ordinary lookups are unchanged: opening a word still flags it Unknown,
+    and a session summary still counts that automatic flag as a classified
+    word (pre-existing, not touched here).
+- **Outcome:** fixed in PR-57 (`pr/57-record-phrase-not-word`). Gates:
+  typecheck, unit 241/241 (11 new), e2e 44/44 (1 new — the SIP-020 flow:
+  the word is Unknown on the page once opened and a candidate again after
+  "+" on the phrase; the vocabulary holds the phrase with its example and
+  not the word; the example marks the phrase's words). Cut as `1.0.6-rc2`
+  (`npm run package` writes `immerseword-1.0.6-rc2.zip`) — awaiting the
+  maintainer's test; the final 1.0.6 bump is NOT done. The lookup rule —
+  any opened word is flagged Unknown — is unchanged; see "Scope decision".

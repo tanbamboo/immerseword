@@ -116,3 +116,15 @@ Applies in both densities and to the popover's definition-link predicate; person
 statuses still override everything. Consequence: rare English missing from WordNet
 (e.g. "petrichor", which postdates the 3.1 corpus) goes untagged — accepted trade-off,
 recorded in the fixture vocabulary.
+
+**2026-12-21 (PR-57, bug-2026-12-21-001 / SBFP-017) — a lookup-made `unknown` can be taken back.**
+This decision calls `unknown` "the default when a candidate is first classified", but the
+popover's `bumpLookup` gives every first-opened word that status, and the page treats it
+as a classification. For a word the reader **knows** and opens only to reach one of its
+phrases (SIP-020), that records the wrong item. When a phrase opened from the
+"Phrases with" row is recorded — "+" or a status button — the word it was reached from
+loses such a flag: `status: 'unknown'`, `timesSeen === 0` (never classified) and no
+example. A status the learner set themselves, or a word they recorded with "+", is kept;
+ordinary lookups are unchanged. `VocabStore.remove` returns a word to unclassified; the
+tagger releases its spans and a rescan re-judges them. A phrase's recorded examples mark
+each of its words' forms, since a single-word comparison never matches a phrase.

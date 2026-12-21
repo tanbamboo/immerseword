@@ -1066,3 +1066,9 @@ PR merges. Append-only — never rewrite a merged proposal.
   awaiting the maintainer's test, which is also the live check of the
   multi-word Merriam-Webster query ("Not verified" above); the final 1.0.6
   bump is NOT done.
+- **Addendum (2026-12-21) — the maintainer tested `1.0.6-rc1`:** "it
+  works" — the row lists a headword's phrases (so the live response
+  carries `dros`) and a tap opens the phrase's card. The follow-up report
+  about "+" on that card is bug-2026-12-21-001 / SBFP-017. The report does
+  not say whether the Learner's section filled for the tapped phrase, so
+  the multi-word query itself stays recorded as not verified.

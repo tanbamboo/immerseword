@@ -134,11 +134,15 @@ pedagogically sound.
     over the current entry with its own learner definition — the way to
     reach a phrase whose every word is known but whose meaning is not.
     Absent without a Learner's key, for a headword without phrases, and
-    on a phrase's own card; phrases are never tagged on the page
+    on a phrase's own card; phrases are never tagged on the page.
+    Recording such a phrase — with "+" or a status button — does not
+    record the word it was reached from: that word's lookup-made Unknown
+    flag is dropped, unless the learner classified the word themselves or
+    recorded an example on it (SBFP-017)
   - status buttons: **Known / Learning / Unknown / Ignore**
   - "Recently met" section: the ≤3 most recent sentences in which the learner met the
     word (each with source page and date), newest first, with every form of the word
-    highlighted
+    highlighted — for a phrase, every form of each of its words
   - popover width configurable — Compact 320 / Default 480 / Wide 640 px (F6), responsive
     clamp on narrow viewports
   - popover layout configurable (SIP-016/017): **Comfortable** (POS and

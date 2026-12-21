@@ -8,6 +8,7 @@
 import type { DictionaryEntry, DictionarySense, WordStatus } from '../shared/types';
 import { phraseForms } from '../shared/phrase';
 import type { VocabEntry, VocabExample, VocabStore } from '../shared/vocab';
+import { isLookupFlag } from '../shared/vocab';
 import { extractSentence } from './sentence';
 
 export interface PopoverDeps {
@@ -220,10 +221,17 @@ export function createPopover(deps: PopoverDeps) {
     entry: DictionaryEntry | null;
     source: string;
     vocabEntry?: VocabEntry;
+    /**
+     * SBFP-017: set when the card was opened from the "Phrases with" row —
+     * the vocabulary key of the card it was opened from.
+     */
+    routeKey?: string;
   }
   /** Entries underneath the current one; Back pops and re-renders. */
   const navStack: NavState[] = [];
   let currentNav: NavState | null = null;
+  /** The route of the card being loaded, until that card is rendered (SBFP-017). */
+  let pendingRoute: string | undefined;
 
   function renderLoading(lemma: string): void {
     card.innerHTML = '';
@@ -331,7 +339,10 @@ export function createPopover(deps: PopoverDeps) {
   async function onAddExample(btn: HTMLButtonElement): Promise<void> {
     const lemma = currentVocabKey ?? currentLemma;
     if (!lemma) return;
-    if (await captureExample(lemma)) flashDone(btn);
+    if (await captureExample(lemma)) {
+      flashDone(btn);
+      await dropRouteFlag();
+    }
   }
 
   function flashDone(btn: HTMLButtonElement): void {
@@ -367,11 +378,16 @@ export function createPopover(deps: PopoverDeps) {
     return section;
   }
 
-  /** Appends text with every form of the lemma wrapped in a <mark> (SIP-003). */
+  /**
+   * Appends text with every form of the lemma wrapped in a <mark> (SIP-003).
+   * A phrase marks the forms of each of its words — the object may sit
+   * between them ("shake something up") (SBFP-017).
+   */
   function appendHighlighted(target: HTMLElement, text: string, lemma: string): void {
+    const words = lemma.split(/\s+/);
     const isHit = deps.isWordForm
-      ? (token: string) => deps.isWordForm?.(lemma, token) === true
-      : (token: string) => token.toLowerCase() === lemma;
+      ? (token: string) => words.some((word) => deps.isWordForm?.(word, token) === true)
+      : (token: string) => words.includes(token.toLowerCase());
     let last = 0;
     for (const m of text.matchAll(/[A-Za-z][A-Za-z'’-]*/g)) {
       const token = m[0];
@@ -416,7 +432,7 @@ export function createPopover(deps: PopoverDeps) {
       chip.title = `Look up “${word}”`;
       // A phrase is tapped as its first plain form ("act on/upon" → "act on").
       const target = kind === 'phr' ? (phraseForms(word)[0] ?? word) : word;
-      chip.addEventListener('click', () => void navigate(target));
+      chip.addEventListener('click', () => void navigate(target, kind === 'phr' ? 'phrases' : undefined));
       section.append(chip);
     }
     return section;
@@ -615,7 +631,13 @@ export function createPopover(deps: PopoverDeps) {
     container.append(wrap);
   }
 
-  function renderEntry(lemma: string, entry: DictionaryEntry, source: string, vocabEntry?: VocabEntry): void {
+  function renderEntry(
+    lemma: string,
+    entry: DictionaryEntry,
+    source: string,
+    vocabEntry?: VocabEntry,
+    routeKey?: string,
+  ): void {
     const activeStatus = vocabEntry?.status;
     card.innerHTML = '';
 
@@ -625,6 +647,7 @@ export function createPopover(deps: PopoverDeps) {
       entry,
       source,
       vocabEntry,
+      routeKey,
     };
     card.append(headRow(entry.lemma ?? lemma, entry.phonetic, entry.audio));
     card.classList.toggle('compact', layout === 'compact');
@@ -682,7 +705,7 @@ export function createPopover(deps: PopoverDeps) {
     position(currentAnchor);
   }
 
-  function renderNoDefinition(lemma: string, vocabEntry?: VocabEntry): void {
+  function renderNoDefinition(lemma: string, vocabEntry?: VocabEntry, routeKey?: string): void {
     card.innerHTML = '';
     currentNav = {
       lemma,
@@ -690,6 +713,7 @@ export function createPopover(deps: PopoverDeps) {
       entry: null,
       source: 'none',
       vocabEntry,
+      routeKey,
     };
     card.append(headRow(lemma));
     const state = document.createElement('p');
@@ -723,11 +747,31 @@ export function createPopover(deps: PopoverDeps) {
     if (!lemma) return;
     await deps.vocab.setStatus(lemma, status);
     deps.onStatusChange?.(lemma, status);
+    await dropRouteFlag();
     if (status === 'learning') await captureExample(lemma);
     // Reflect the new active button without re-looking-up.
     card.querySelectorAll<HTMLButtonElement>('.status-row button').forEach((btn) => {
       btn.classList.toggle('active', btn.dataset.status === status);
     });
+  }
+
+  /**
+   * SBFP-017: recording a phrase opened from the "Phrases with" row does
+   * not record the word it was reached from. That word keeps whatever the
+   * learner gave it — a classification or an example; a flag its own
+   * lookup created is dropped. The card underneath forgets it too.
+   */
+  async function dropRouteFlag(): Promise<void> {
+    const route = currentNav?.routeKey;
+    if (!route) return;
+    try {
+      if (!isLookupFlag(await deps.vocab.getEntry(route))) return;
+      await deps.vocab.remove(route);
+    } catch {
+      return; // the recording itself already persisted
+    }
+    const below = navStack.find((state) => state.vocabKey === route);
+    if (below) below.vocabEntry = undefined;
   }
 
   /** SIP-002: the Learning click remembers the sentence it happened in. */
@@ -755,6 +799,8 @@ export function createPopover(deps: PopoverDeps) {
   async function loadEntry(lemma: string, vocabKey: string): Promise<void> {
     currentLemma = lemma;
     currentVocabKey = vocabKey;
+    const route = pendingRoute;
+    pendingRoute = undefined;
     const seq = ++lookupSeq;
     renderLoading(lemma);
     position(currentAnchor);
@@ -766,9 +812,9 @@ export function createPopover(deps: PopoverDeps) {
     if (seq !== lookupSeq || currentLemma !== lemma) return; // superseded or closed
 
     if (result.entry) {
-      renderEntry(lemma, result.entry, result.source, entry);
+      renderEntry(lemma, result.entry, result.source, entry, route);
     } else {
-      renderNoDefinition(lemma, entry);
+      renderNoDefinition(lemma, entry, route);
     }
     void deps.vocab.bumpLookup(vocabKey).catch(() => undefined);
   }
@@ -786,13 +832,19 @@ export function createPopover(deps: PopoverDeps) {
   ): Promise<void> {
     currentAnchor = anchor;
     navStack.length = 0; // a root open starts a fresh stack (SIP-008)
+    pendingRoute = undefined;
     await loadEntry(lemma, vocabKey ?? lemma);
   }
 
-  /** SIP-008: stacked in-popover navigation — the current entry stays underneath. */
-  async function navigate(word: string): Promise<void> {
+  /**
+   * SIP-008: stacked in-popover navigation — the current entry stays
+   * underneath. `via: 'phrases'` is a tap in the "Phrases with" row: the
+   * card opened is a phrase of the current one (SBFP-017).
+   */
+  async function navigate(word: string, via?: 'phrases'): Promise<void> {
     if (!currentNav) return;
     navStack.push(currentNav);
+    pendingRoute = via === 'phrases' ? (currentVocabKey ?? undefined) : undefined;
     await loadEntry(word, word);
   }
 
@@ -801,12 +853,13 @@ export function createPopover(deps: PopoverDeps) {
     const prev = navStack.pop();
     if (!prev) return;
     lookupSeq++; // cancel any pending load for a superseded navigation
+    pendingRoute = undefined;
     currentLemma = prev.lemma;
     currentVocabKey = prev.vocabKey;
     if (prev.entry) {
-      renderEntry(prev.lemma, prev.entry, prev.source, prev.vocabEntry);
+      renderEntry(prev.lemma, prev.entry, prev.source, prev.vocabEntry, prev.routeKey);
     } else {
-      renderNoDefinition(prev.lemma, prev.vocabEntry);
+      renderNoDefinition(prev.lemma, prev.vocabEntry, prev.routeKey);
     }
   }
 
@@ -827,6 +880,7 @@ export function createPopover(deps: PopoverDeps) {
     currentAnchor = null;
     currentNav = null;
     navStack.length = 0;
+    pendingRoute = undefined;
     lookupSeq++;
     card.style.display = 'none';
     card.innerHTML = '';
