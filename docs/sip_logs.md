@@ -1072,3 +1072,9 @@ PR merges. Append-only — never rewrite a merged proposal.
   about "+" on that card is bug-2026-12-21-001 / SBFP-017. The report does
   not say whether the Learner's section filled for the tapped phrase, so
   the multi-word query itself stays recorded as not verified.
+- **Released (2026-12-21):** the maintainer confirmed the candidate ("it
+  works") on `1.0.6-rc3` and asked for the store release — the go-ahead
+  the rule defines. Final `1.0.6` cut in PR-59 (`pr/59-release-1-0-6`):
+  `package.json` → `1.0.6`, store zip `immerseword-1.0.6.zip`, and the
+  Version History row carrying the release note (with the SBFP-017 and
+  SBFP-018 fixes). The upload itself stays with the maintainer.

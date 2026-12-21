@@ -889,6 +889,9 @@ merges. Append-only — never rewrite a merged proposal.
   (`npm run package` writes `immerseword-1.0.6-rc2.zip`) — awaiting the
   maintainer's test; the final 1.0.6 bump is NOT done. The lookup rule —
   any opened word is flagged Unknown — is unchanged; see "Scope decision".
+- **Addendum (2026-12-21):** the maintainer tested `1.0.6-rc3` ("it
+  works") and asked for the store release — this fix ships in 1.0.6
+  (PR-59, `pr/59-release-1-0-6`).
 
 ---
 
@@ -960,3 +963,6 @@ merges. Append-only — never rewrite a merged proposal.
   new specs fail (44/46) — they detect this bug. Cut as `1.0.6-rc3`
   (`npm run package` writes `immerseword-1.0.6-rc3.zip`) — awaiting the
   maintainer's test; the final 1.0.6 bump is NOT done.
+- **Addendum (2026-12-21):** the maintainer tested `1.0.6-rc3` ("it
+  works") and asked for the store release — this fix ships in 1.0.6
+  (PR-59, `pr/59-release-1-0-6`).
