@@ -1,6 +1,6 @@
 # Chrome Web Store Listing — ImmerseWord
 
-> Last Updated: 2026-12-09
+> Last Updated: 2026-12-21
 
 ## Published
 
@@ -168,6 +168,7 @@ Store releases only, oldest first: a new version is appended as the last row, an
 | 1.0.3 | 2026-11-26 | Optional Merriam-Webster Learner's Dictionary: paste your free API key (dictionaryapi.com) in settings and a "Learner's dictionary" section shows alongside the offline definition — full-sentence, learner-friendly definitions displayed simultaneously, Apple-Dictionary-style. | **Published** |
 | 1.0.4 | 2026-12-01 | Popover makeover for multi-dictionary lookups: never exceeds the screen (internal scrolling); new Compact layout (part of speech and example combined into the definition line, e.g. "verb to watch carefully. \"Observe what happens.\""); four popover themes — Light, Sepia, Dark, and Match system — applied instantly. | **Published** |
 | 1.0.5 | 2026-12-09 | Pronunciation audio: 🔊 US / UK buttons beside the headword in the popover, for both the dictionaryapi.dev fallback and the optional Merriam-Webster Learner's dictionary (SIP-018, SBFP-014). Learner's dictionary fixes: alternative glosses are separated with ";" instead of running together (SBFP-015); a derived word shows its own pronunciation and is presented as a form of its parent — "affluence" → "noun form of affluent" — instead of the parent's entry (SBFP-016). | **Submitted — pending review** (2026-12-09) |
+| 1.0.6 | 2026-12-21 | "Phrases with this word" (with the optional Learner's dictionary key): a word's card ends with the phrases its Learner's entry defines — "shake up", "shake down" at *shake* — and a tap opens the phrase with its own learner definition (SIP-020). Fixes: recording such a phrase with "+" or a status button no longer records the word it was opened from (SBFP-017); an inflected word whose base is missing from the bundled word lists opens its base instead of a shorter, unrelated word — *mingling* → *mingle*, not *ming* (SBFP-018). Internal: the online lookup cache is rebuilt once after the update (SIP-020). | **Pending upload** — final bump of the confirmed `1.0.6-rc3` |
 
 ## Review Notes
 
