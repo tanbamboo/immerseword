@@ -910,4 +910,92 @@ export const tests = [
       });
     },
   },
+  {
+    name: '"Phrases with this word": the row lists the Learner\u2019s phrases; a tap opens the phrase stacked (SIP-020)',
+    async run() {
+      await withHarness(async ({ browser, baseUrl }) => {
+        // What the two services would have cached: a Learner's entry for
+        // "observe" that carries phrases, and answers for the phrase a tap
+        // sends. Seeded, so the spec is offline and deterministic (the
+        // real dictionary has no run-on phrases for "observe").
+        const extensionId = (await import('./harness.mjs')).getExtensionId(browser);
+        const panel = await (await import('./harness.mjs')).openExtensionPage(
+          browser,
+          extensionId,
+          'sidepanel/sidepanel.html',
+        );
+        await panel.evaluate(() => {
+          const sense = (definition, example) => (example ? { definition, example } : { definition });
+          chrome.storage.local.set({
+            'iw:mwKey': 'e2e-key',
+            'iw:dictCache6': {
+              'mw:observe': {
+                e: {
+                  lemma: 'observe',
+                  senses: [sense('to watch and listen carefully', 'Observe what happens.')],
+                  phrases: ['observe on', 'observe from'],
+                },
+              },
+              'observe on': { e: { lemma: 'observe on', senses: [sense('to act on (something)')] } },
+              'mw:observe on': {
+                e: { lemma: 'observe on', senses: [sense('to act on (something)', 'observed on the news')] },
+              },
+            },
+          });
+        });
+        await panel.close();
+
+        const page = await openArticle(browser, baseUrl);
+        const watcher = watchPage(page, 'phrases');
+        await clickWord(page, 'observe');
+        await page.waitForFunction(
+          () => document.getElementById('iw-popover-host').shadowRoot.querySelectorAll('.card .learners .phr-w').length === 2,
+          { timeout: 15_000, polling: 500 },
+        );
+        const listed = await page.evaluate(() => ({
+          heading: document.getElementById('iw-popover-host').shadowRoot.querySelector('.card .learners .phr-h').textContent,
+          phrases: [...document.getElementById('iw-popover-host').shadowRoot.querySelectorAll('.card .phr-w')].map((b) => b.textContent),
+        }));
+        assert.equal(listed.heading, 'Phrases with observe');
+        assert.deepEqual(listed.phrases, ['observe on', 'observe from']);
+
+        // Tap → the phrase opens over the word; its own definition fills
+        // the Learner's section; a phrase's card carries no row.
+        await page.evaluate(() => {
+          [...document.getElementById('iw-popover-host').shadowRoot.querySelectorAll('.card .phr-w')]
+            .find((b) => b.textContent === 'observe on')
+            .click();
+        });
+        await page.waitForFunction(
+          () =>
+            document.getElementById('iw-popover-host').shadowRoot.querySelector('.card .head .lemma')?.textContent ===
+              'observe on' &&
+            document.getElementById('iw-popover-host').shadowRoot.querySelector('.card .learners .def')?.textContent.includes(
+              'act on',
+            ),
+          { timeout: 15_000, polling: 500 },
+        );
+        const stacked = await page.evaluate(() => ({
+          back: document.getElementById('iw-popover-host').shadowRoot.querySelector('.card .back') !== null,
+          rows: document.getElementById('iw-popover-host').shadowRoot.querySelectorAll('.card .phr').length,
+        }));
+        assert.equal(stacked.back, true, 'the phrase opens stacked, with ‹ Back');
+        assert.equal(stacked.rows, 0, "a phrase's own card has no row");
+
+        // ‹ Back → the word, with its row.
+        await page.evaluate(() => {
+          document.getElementById('iw-popover-host').shadowRoot.querySelector('.card .back').click();
+        });
+        await page.waitForFunction(
+          () =>
+            document.getElementById('iw-popover-host').shadowRoot.querySelector('.card .head .lemma')?.textContent ===
+              'observe' &&
+            document.getElementById('iw-popover-host').shadowRoot.querySelectorAll('.card .learners .phr-w').length === 2,
+          { timeout: 15_000, polling: 500 },
+        );
+        watcher.assertClean();
+        await page.close();
+      });
+    },
+  },
 ];

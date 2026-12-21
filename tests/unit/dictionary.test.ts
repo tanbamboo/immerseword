@@ -258,7 +258,7 @@ describe('dictionary cache — LRU pruning', () => {
     for (let i = 0; i < 2_050; i++) {
       await service.lookup(`w${i}q`); // 404 → negative cache entries
     }
-    const cache = storage.dump().get('iw:dictCache5') as Record<string, unknown>;
+    const cache = storage.dump().get('iw:dictCache6') as Record<string, unknown>;
     expect(Object.keys(cache).length).toBe(1_650); // 2050 − 400 pruned
     expect(cache['w0q']).toBeUndefined(); // oldest gone
     expect(cache['w2049q']).toBeDefined(); // newest kept
@@ -284,6 +284,55 @@ describe('normalizeApiEntry', () => {
     expect(normalizeApiEntry('x', [])).toBeNull();
     expect(normalizeApiEntry('x', [{ word: 'x' }])).toBeNull();
     expect(normalizeApiEntry('x', [{ word: 'x', meanings: [{ definitions: [] }] }])).toBeNull();
+  });
+
+  it('a phrase keeps definitions up to the cap — all its senses sit under one part of speech (SIP-020)', () => {
+    // Recorded live, 2026-12-21: GET https://api.dictionaryapi.dev/api/v2/entries/en/shake%20up
+    const body = [
+      {
+        word: 'shake up',
+        phonetics: [],
+        meanings: [
+          {
+            partOfSpeech: 'verb',
+            definitions: [
+              {
+                definition: 'To agitate by shaking.',
+                synonyms: [],
+                antonyms: [],
+                example: 'If you shake up a can of cola and then open, you get an explosion.',
+              },
+              { definition: 'To restore to its original shape by shaking.', synonyms: [], antonyms: [] },
+              {
+                definition: 'To upset or distress (a person).',
+                synonyms: [],
+                antonyms: [],
+                example: 'Seeing the car accident really shook her up.',
+              },
+              {
+                definition: 'To reorganize, to make reforms in.',
+                synonyms: [],
+                antonyms: [],
+                example: 'The new boss is going to shake things up, so be aware.',
+              },
+            ],
+            synonyms: [],
+            antonyms: [],
+          },
+        ],
+        license: { name: 'CC BY-SA 3.0', url: 'https://creativecommons.org/licenses/by-sa/3.0' },
+        sourceUrls: ['https://en.wiktionary.org/wiki/shake%20up'],
+      },
+    ];
+    const entry = normalizeApiEntry('shake up', body);
+    expect(entry?.senses.map((s) => s.definition)).toEqual([
+      'To agitate by shaking.',
+      'To restore to its original shape by shaking.',
+      'To upset or distress (a person).', // the cap — the fourth sense is not reached
+    ]);
+    expect(entry?.senses.every((s) => s.partOfSpeech === 'verb')).toBe(true);
+    // A word keeps its first definition per part of speech, as before.
+    expect(normalizeApiEntry('shake', body)?.senses.map((s) => s.definition)).toEqual(['To agitate by shaking.']);
   });
 });
 
@@ -813,5 +862,228 @@ describe('MW derived forms and run-ons (SBFP-016)', () => {
     const again = await service.lookupLearners('affluence');
     expect(again.entry?.phonetic).toBe('/ˈæfluwəns/');
     expect(calls).toHaveLength(1);
+  });
+});
+
+describe('phrases with this word (SIP-020)', () => {
+  const sense = (text: string, example?: string) => [
+    'sense',
+    { dt: [['text', text], ...(example ? [['vis', [{ t: example }]]] : [])] },
+  ];
+  const dro = (drp: string, ...senses: unknown[]) => ({ drp, def: [{ sseq: senses.map((s) => [s]) }] });
+  const SHAKE_PHRASES = ['shake down', 'shake out', 'shake up', 'shake a leg', 'fair shake'];
+
+  // NOT a recorded payload. The shape follows the official JSON structure
+  // reference — §2.1 meta.id ("… in homograph entries, an appended colon
+  // and homograph number") and meta.stems ("… defined run-on phrases. Each
+  // stem string is a valid search term that should match this entry"), §2.3
+  // hwi, §2.19 dros {drp, def} — and the content is the vendor's own web
+  // entry for the word (britannica.com/dictionary/shake, read 2026-12-21):
+  // the phrasal verbs "shake down", "shake out", "shake up" and the idiom
+  // "shake a leg" under the verb, "fair shake" under the noun. The {it}
+  // positions, the stems and the §4.7 `gram` value are illustrative.
+  const MW_SHAKE_FIXTURE = [
+    {
+      meta: {
+        id: 'shake',
+        src: 'learners',
+        stems: ['shake', 'shakes', 'shook', 'shaken', 'shaking', 'shake down', 'shook down', 'shake up', 'shook up'],
+      },
+      hwi: { hw: 'shake', prs: [{ ipa: 'ˈʃeɪk', sound: { audio: 'shake0001' } }] },
+      fl: 'verb',
+      def: [
+        {
+          sseq: [
+            [
+              sense(
+                '{bc}to move sometimes violently back and forth or up and down with short, quick movements ',
+                'Shake the salad dressing well before using it.',
+              ),
+            ],
+          ],
+        },
+      ],
+      dros: [
+        dro(
+          'shake down',
+          sense('{bc}to get money from (someone) by using deception or threats ', 'mobsters {it}shaking down{/it} store owners for protection'),
+        ),
+        dro(
+          'shake out',
+          sense('{bc}to shake (something) back and forth or up and down in order to remove dirt, wrinkles, etc., from it ', 'She {it}shook out{/it} the clothes as she took them from the dryer.'),
+        ),
+        {
+          drp: 'shake up',
+          gram: 'phrasal verb',
+          def: [
+            {
+              sseq: [
+                [sense('{bc}to upset (someone) {bc}to shock or frighten (someone) ', 'The accident {it}shook up{/it} both drivers.')],
+                [
+                  sense(
+                    '{bc}to make many changes in (something, such as a company or organization) ',
+                    'The coach {it}shook{/it} things {it}up{/it} by hiring new assistants.',
+                  ),
+                ],
+              ],
+            },
+          ],
+        },
+        // a run-on whose definition section carries no plain-text sense
+        { drp: 'shake hands', def: [{ sseq: [[['sen', { sn: '1' }]]] }] },
+        dro('shake a leg', sense('{bc}to move or go quickly ', 'It’s time to {it}shake a leg{/it}—we’re running late.')),
+      ],
+    },
+    {
+      meta: { id: 'shake:2', src: 'learners', stems: ['shake', 'shakes'] },
+      hwi: { hw: 'shake', prs: [{ ipa: 'ˈʃeɪk' }] },
+      fl: 'noun',
+      def: [
+        {
+          sseq: [
+            [
+              sense(
+                '{bc}a short, quick movement back and forth or up and down ',
+                'He responded to the question with a {it}shake{/it} of his head.',
+              ),
+            ],
+          ],
+        },
+      ],
+      dros: [dro('fair shake', sense('{bc}a fair deal {bc}fair treatment ', 'The judge gave him a {it}fair shake{/it}.'))],
+    },
+    // a headword of its own that the dictionary also files near "shake"
+    {
+      meta: { id: 'shake-up', src: 'learners', stems: ['shake-up'] },
+      hwi: { hw: 'shake-up' },
+      fl: 'noun',
+      def: [{ sseq: [[sense('{bc}a major change ')]] }],
+      dros: [dro('not a phrase of shake', sense('{bc}must not be listed '))],
+    },
+  ];
+
+  it("lists the headword's run-on phrases — every homograph, dictionary order, only tappable ones", () => {
+    const entry = normalizeMwLearnersEntry('shake', MW_SHAKE_FIXTURE);
+    expect(entry?.formOf).toBeUndefined();
+    expect(entry?.senses[0]?.definition).toContain('to move sometimes violently');
+    expect(entry?.phrases).toEqual(SHAKE_PHRASES);
+    // "shake hands" is a run-on without plain-text senses; "shake-up" is not this headword
+    expect(MW_SHAKE_FIXTURE[0]?.dros?.map((d: { drp: string }) => d.drp)).toContain('shake hands');
+  });
+
+  it('a form of the headword (an inflection) carries the headword’s phrases', () => {
+    const entry = normalizeMwLearnersEntry('shook', MW_SHAKE_FIXTURE);
+    expect(entry?.formOf?.of).toBe('shake');
+    expect(entry?.phrases).toEqual(SHAKE_PHRASES);
+  });
+
+  it('a phrase’s own lookup is an entry of its own — its senses, and no row', () => {
+    const entry = normalizeMwLearnersEntry('shake up', MW_SHAKE_FIXTURE);
+    expect(entry?.lemma).toBe('shake up');
+    expect(entry?.formOf).toBeUndefined();
+    expect(entry?.phrases).toBeUndefined();
+    expect(entry?.senses.map((s) => s.definition)).toEqual([
+      'to upset (someone); to shock or frighten (someone)',
+      'to make many changes in (something, such as a company or organization)',
+    ]);
+    expect(entry?.senses[1]?.example).toBe('The coach shook things up by hiring new assistants.');
+  });
+
+  it('a slash phrase ("act on/upon") lists as printed and answers to either alternative (§4.7)', () => {
+    const body = [
+      {
+        meta: { id: 'act', src: 'learners', stems: ['act', 'acts', 'act on', 'act upon'] },
+        hwi: { hw: 'act' },
+        fl: 'verb',
+        def: [{ sseq: [[sense('{bc}to do something ')]] }],
+        dros: [
+          dro(
+            'act on/upon',
+            sense('{bc}to use (something, such as a feeling or suggestion) as a reason or basis for doing something ', 'They never {it}acted on{/it} the information they had.'),
+          ),
+        ],
+      },
+    ];
+    expect(normalizeMwLearnersEntry('act', body)?.phrases).toEqual(['act on/upon']);
+    for (const query of ['act on', 'act upon']) {
+      const entry = normalizeMwLearnersEntry(query, body);
+      expect(entry?.lemma, query).toBe(query);
+      expect(entry?.senses[0]?.definition, query).toContain('as a reason or basis for doing something');
+      expect(entry?.phrases, query).toBeUndefined();
+    }
+  });
+
+  it('dedupes the row and caps it at eight', () => {
+    const phrase = (i: number) => dro(`phrase ${i}`, sense('{bc}a sense '));
+    const body = [
+      {
+        meta: { id: 'word', stems: ['word'] },
+        hwi: { hw: 'word' },
+        fl: 'noun',
+        def: [{ sseq: [[sense('{bc}a headword ')]] }],
+        dros: [phrase(1), phrase(1), ...Array.from({ length: 9 }, (_, i) => phrase(i + 2))],
+      },
+    ];
+    expect(normalizeMwLearnersEntry('word', body)?.phrases).toEqual(
+      Array.from({ length: 8 }, (_, i) => `phrase ${i + 1}`),
+    );
+  });
+
+  it('a phrase reaches both online tiers intact, the space URL-encoded; the row survives the cache', async () => {
+    const calls: string[] = [];
+    const service = createDictionaryService({
+      fetchImpl: (async (url: string) => {
+        calls.push(url);
+        if (url.includes('dictionaryapi.com')) {
+          return { ok: true, status: 200, json: async () => MW_SHAKE_FIXTURE };
+        }
+        if (url.endsWith('/shake%20up')) {
+          // Recorded live, 2026-12-21 (four verb senses under one meaning).
+          return {
+            ok: true,
+            status: 200,
+            json: async () => [
+              {
+                word: 'shake up',
+                phonetics: [],
+                meanings: [
+                  {
+                    partOfSpeech: 'verb',
+                    definitions: [
+                      { definition: 'To agitate by shaking.', example: 'If you shake up a can of cola and then open, you get an explosion.' },
+                      { definition: 'To restore to its original shape by shaking.' },
+                      { definition: 'To upset or distress (a person).', example: 'Seeing the car accident really shook her up.' },
+                      { definition: 'To reorganize, to make reforms in.', example: 'The new boss is going to shake things up, so be aware.' },
+                    ],
+                  },
+                ],
+              },
+            ],
+          };
+        }
+        return { ok: false, status: 404, json: async () => ({}) };
+      }) as never,
+      storage: fakeStorage(),
+      loadCore: async () => CORE,
+      getSettings: async () => DEFAULT_SETTINGS,
+      getMwKey: async () => 'k',
+    });
+
+    // The automatic chain: the phrase as typed, three of its four verb senses.
+    const chain = await service.lookup('shake up');
+    expect(chain.lemma).toBe('shake up');
+    expect(chain.source).toBe('api');
+    expect(chain.entry?.senses).toHaveLength(3);
+    expect(calls).toEqual(['https://api.dictionaryapi.dev/api/v2/entries/en/shake%20up']);
+
+    // The Learner's section: the same phrase to MW's documented endpoint.
+    const learners = await service.lookupLearners('shake up');
+    expect(learners.entry?.senses[0]?.definition).toContain('to upset (someone)');
+    expect(calls[1]).toBe('https://www.dictionaryapi.com/api/v3/references/learners/json/shake%20up?key=k');
+
+    // The headword's row, then the same row served from the cache.
+    expect((await service.lookupLearners('shake')).entry?.phrases).toEqual(SHAKE_PHRASES);
+    expect((await service.lookupLearners('shake')).entry?.phrases).toEqual(SHAKE_PHRASES);
+    expect(calls.filter((u) => u.includes('dictionaryapi.com'))).toHaveLength(2);
   });
 });

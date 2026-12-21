@@ -844,3 +844,161 @@ describe('pronunciation audio buttons (SIP-018)', () => {
     }
   });
 });
+
+describe('"Phrases with this word" row (SIP-020)', () => {
+  const CORE_SHAKE: DictionaryEntry = {
+    lemma: 'shake',
+    senses: [{ partOfSpeech: 'verb', definition: 'move or cause to move back and forth' }],
+    synonyms: ['agitate'],
+  };
+  const SHAKE_MW: DictionaryEntry = {
+    lemma: 'shake',
+    phonetic: '/ˈʃeɪk/',
+    senses: [{ partOfSpeech: 'verb', definition: 'to move sometimes violently back and forth', example: 'Shake the salad dressing well.' }],
+    phrases: ['shake down', 'shake up'],
+  };
+  const SHAKE_UP_DEV: DictionaryEntry = {
+    lemma: 'shake up',
+    senses: [{ partOfSpeech: 'verb', definition: 'To agitate by shaking.' }],
+  };
+  const SHAKE_UP_MW: DictionaryEntry = {
+    lemma: 'shake up',
+    senses: [
+      {
+        definition: 'to make many changes in (something, such as a company or organization)',
+        example: 'The coach shook things up by hiring new assistants.',
+      },
+    ],
+  };
+  type Result = { entry: DictionaryEntry | null; reason?: 'notfound' | 'rejected' | 'nokey' | 'network' };
+
+  function make(chain: Record<string, DictionaryEntry>, learners: Record<string, DictionaryEntry>, withKey = true) {
+    const lookup = vi.fn(async (word: string) => ({ entry: chain[word] ?? null, source: 'core' }));
+    const lookupLearners = vi.fn(
+      async (word: string): Promise<Result> => ({ entry: learners[word] ?? null, reason: 'notfound' }),
+    );
+    const popover = createPopover({
+      lookup,
+      lookupLearners,
+      hasLearnersKey: () => withKey,
+      vocab: createVocabStore(fakeStorage()),
+    });
+    return { popover, lookup, lookupLearners };
+  }
+  const words = (popover: ReturnType<typeof createPopover>, scope: string) =>
+    [...popover._card.querySelectorAll<HTMLButtonElement>(`${scope} .phr-w`)].map((w) => w.textContent);
+
+  it("closes the Learner's section; a tap opens the phrase stacked and Back restores the row", async () => {
+    const { popover, lookup } = make(
+      { shake: CORE_SHAKE, 'shake up': SHAKE_UP_DEV },
+      { shake: SHAKE_MW, 'shake up': SHAKE_UP_MW },
+    );
+    await popover.openFor(null, 'shake');
+    await vi.waitFor(() => {
+      expect(words(popover, '.learners')).toEqual(['shake down', 'shake up']);
+    });
+    const section = popover._card.querySelector('.learners') as HTMLElement;
+    // The row is the section's last child — after its own senses — and the card has only one.
+    expect([...section.children].at(-1)?.className).toBe('phr');
+    expect(section.querySelector('.phr-h')?.textContent).toBe('Phrases with shake');
+    expect(popover._card.querySelectorAll('.phr')).toHaveLength(1);
+    expect(popover._card.querySelector('.syn-h')?.textContent).toBe('Synonyms'); // the synonyms row is unchanged
+
+    (section.querySelectorAll<HTMLButtonElement>('.phr-w')[1] as HTMLButtonElement).click();
+    await vi.waitFor(() => {
+      expect(popover._card.querySelector('.learners .def')?.textContent).toContain('make many changes');
+    });
+    expect(lookup).toHaveBeenCalledWith('shake up');
+    expect(popover._card.querySelector('.head .lemma')?.textContent).toBe('shake up');
+    expect(popover._card.querySelector('.back')).not.toBeNull();
+    expect(popover._card.querySelector('.phr')).toBeNull(); // a phrase's own card has no row
+
+    (popover._card.querySelector('.back') as HTMLElement).click();
+    await vi.waitFor(() => {
+      expect(words(popover, '.learners')).toEqual(['shake down', 'shake up']);
+    });
+    expect(popover._card.querySelector('.head .lemma')?.textContent).toBe('shake');
+    popover.close();
+  });
+
+  it('shows a slash phrase as printed and taps it as its first form', async () => {
+    const { popover, lookup } = make(
+      { act: { lemma: 'act', senses: [{ partOfSpeech: 'verb', definition: 'perform an action' }] } },
+      { act: { lemma: 'act', senses: [], phrases: ['act on/upon', 'act out'] } },
+    );
+    await popover.openFor(null, 'act');
+    await vi.waitFor(() => {
+      expect(words(popover, '.learners')).toEqual(['act on/upon', 'act out']);
+    });
+    (popover._card.querySelector('.learners .phr-w') as HTMLElement).click();
+    await vi.waitFor(() => {
+      expect(lookup).toHaveBeenCalledWith('act on');
+    });
+    popover.close();
+  });
+
+  it('names the parent for a word that is a form of another (SBFP-016)', async () => {
+    const { popover } = make(
+      { shook: { lemma: 'shook', senses: [] } },
+      {
+        shook: {
+          lemma: 'shook',
+          senses: SHAKE_MW.senses,
+          formOf: { of: 'shake', label: 'past tense form of' },
+          phrases: ['shake up'],
+        },
+      },
+    );
+    await popover.openFor(null, 'shook');
+    await vi.waitFor(() => {
+      expect(popover._card.querySelector('.learners .phr-h')).not.toBeNull();
+    });
+    expect(popover._card.querySelector('.learners .phr-h')?.textContent).toBe('Phrases with shake');
+    popover.close();
+  });
+
+  it('no row without phrases, and none without a key', async () => {
+    const bare = make(
+      { shake: CORE_SHAKE },
+      { shake: { lemma: 'shake', senses: SHAKE_MW.senses } },
+    );
+    await bare.popover.openFor(null, 'shake');
+    await vi.waitFor(() => {
+      expect(bare.popover._card.querySelector('.learners .def')).not.toBeNull();
+    });
+    expect(bare.popover._card.querySelector('.phr')).toBeNull();
+    bare.popover.close();
+
+    const noKey = make({ shake: CORE_SHAKE }, { shake: SHAKE_MW }, false);
+    await noKey.popover.openFor(null, 'shake');
+    await new Promise((r) => setTimeout(r, 20));
+    expect(noKey.lookupLearners).not.toHaveBeenCalled();
+    expect(noKey.popover._card.querySelector('.phr')).toBeNull();
+    noKey.popover.close();
+  });
+
+  it('the main card carries the row when the chain itself answered from Merriam-Webster', async () => {
+    const entry: DictionaryEntry = { ...SHAKE_MW, synonyms: ['agitate'] };
+    const lookupLearners = vi.fn(async (): Promise<Result> => ({ entry }));
+    const popover = createPopover({ lookup: async () => ({ entry, source: 'mw' }), lookupLearners, vocab: createVocabStore(fakeStorage()) });
+    await popover.openFor(null, 'shake');
+    // after the senses, before the synonyms
+    expect([...popover._card.children].map((n) => n.className).slice(0, 4)).toEqual(['head', 'sense', 'phr', 'syn']);
+    expect(lookupLearners).not.toHaveBeenCalled();
+    popover.close();
+  });
+
+  it('a cached Merriam-Webster entry with a key configured keeps the row in the Learner’s section alone', async () => {
+    const popover = createPopover({
+      lookup: async () => ({ entry: SHAKE_MW, source: 'cache' }),
+      lookupLearners: async (): Promise<Result> => ({ entry: SHAKE_MW }),
+      vocab: createVocabStore(fakeStorage()),
+    });
+    await popover.openFor(null, 'shake');
+    await vi.waitFor(() => {
+      expect(words(popover, '.learners')).toEqual(['shake down', 'shake up']);
+    });
+    expect(popover._card.querySelectorAll('.phr')).toHaveLength(1);
+    popover.close();
+  });
+});

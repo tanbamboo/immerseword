@@ -127,6 +127,14 @@ pedagogically sound.
     WordNet data (or the API fallback), shown as plain inline words —
     hover underlines; tapping a word looks it up — English-only thesaurus
     browsing (SIP-006: plain words, not tag-style chips)
+  - **"Phrases with this word" row** (SIP-020): the phrases the Learner's
+    dictionary defines at the shown headword (*shake down*, *shake up*,
+    *fair shake* at *shake*), listed at the end of the Learner's section
+    as plain words in dictionary order (up to 8); tapping one opens it
+    over the current entry with its own learner definition — the way to
+    reach a phrase whose every word is known but whose meaning is not.
+    Absent without a Learner's key, for a headword without phrases, and
+    on a phrase's own card; phrases are never tagged on the page
   - status buttons: **Known / Learning / Unknown / Ignore**
   - "Recently met" section: the ≤3 most recent sentences in which the learner met the
     word (each with source page and date), newest first, with every form of the word

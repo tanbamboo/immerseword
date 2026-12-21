@@ -58,3 +58,16 @@ online-only, flagged in the build output and README.
 - **Online-only**: rejected — breaks offline promise, adds latency to the most common case.
 - **LLM-generated definitions (Chrome Prompt API)**: rejected for v1 — non-deterministic,
   heavyweight, unavailable on many machines; possible future enhancement.
+
+## Amendments
+
+**2026-12-21 (PR-56, feat-2026-12-21-001, SIP-020).** A lookup term may be a phrase.
+Merriam-Webster files phrasal verbs and idioms as *defined run-on phrases* of their
+headword (`dros`, JSON reference §2.19) and lists each one as a valid search term
+(§2.1 `stems`). Tier 3's normalizer therefore also returns `phrases` — the run-ons of
+the headword's own entries — which the popover offers as a tappable row; a tapped
+phrase goes through the same chain as a word. Consequence for the dev tier: it keeps up
+to three definitions per part of speech for a multi-word term (a phrasal verb files all
+its senses under one POS) instead of one. The bundled core still carries no phrases —
+WordNet's multi-word lemmas are filtered at build time; bundling them would be a
+separate decision.

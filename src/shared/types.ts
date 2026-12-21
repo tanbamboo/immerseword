@@ -106,6 +106,14 @@ export interface DictionaryEntry {
    * entry-level ones belong to the form itself when the source has them.
    */
   formOf?: { of: string; label: string; phonetic?: string; audio?: string[] };
+  /**
+   * SIP-020: phrases the dictionary defines at this headword —
+   * Merriam-Webster's "defined run-on phrases" ("shake up", "shake down"
+   * at "shake") as it prints them, in dictionary order, ≤8. Absent for a
+   * phrase's own entry, for a headword without phrases, and from the
+   * other sources.
+   */
+  phrases?: string[];
 }
 
 export interface DictionarySense {
