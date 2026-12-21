@@ -88,6 +88,35 @@ export const tests = [
     },
   },
   {
+    name: 'DICT_LOOKUP of "mingling" no longer answers with the core\'s "ming" (SBFP-018)',
+    async run() {
+      await withHarness(async ({ browser }) => {
+        const extensionId = getExtensionId(browser);
+        const panel = await openExtensionPage(browser, extensionId, 'sidepanel/sidepanel.html');
+        const watcher = watchPage(panel, 'sidepanel');
+        // Offline and deterministic: the cache answers "mingling", as the
+        // online tier would. Before the fix the lemmatizer cut "mingl" to
+        // "ming" (rank 14,790, in the core) and the core answered at once.
+        await panel.evaluate(() =>
+          chrome.storage.local.set({
+            'iw:dictCache6': {
+              mingling: { e: { lemma: 'mingling', senses: [{ partOfSpeech: 'verb', definition: 'to intermix' }] } },
+            },
+          }),
+        );
+
+        const result = await sendLookup(panel, 'mingling');
+        assert.equal(result?.type, 'DICT_RESULT');
+        assert.equal(result?.lemma, 'mingling', `looked up ${JSON.stringify(result?.lemma)}`);
+        assert.equal(result.source, 'cache');
+        assert.equal(result.entry?.senses[0]?.definition, 'to intermix');
+
+        watcher.assertClean();
+        await panel.close();
+      });
+    },
+  },
+  {
     name: 'GET_SETTINGS returns product defaults',
     async run() {
       await withHarness(async ({ browser }) => {

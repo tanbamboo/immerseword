@@ -889,3 +889,74 @@ merges. Append-only — never rewrite a merged proposal.
   (`npm run package` writes `immerseword-1.0.6-rc2.zip`) — awaiting the
   maintainer's test; the final 1.0.6 bump is NOT done. The lookup rule —
   any opened word is flagged Unknown — is unchanged; see "Scope decision".
+
+---
+
+## SBFP-018 — "mingling" is looked up as "ming" instead of "mingle"
+
+- **Reported:** 2026-12-21 (`bug-2026-12-21-002`)
+- **Symptom:** in "After the pre-event mingling was over", looking up
+  *mingling* opens the entry for *ming*.
+- **Root cause (reproduced against the bundled data and the shipped code):**
+  the lemmatizer's `-ing`/`-ed` candidate list ends with a **truncated
+  stem**, `stem.slice(0, -1)` — a cut with no basis in English spelling
+  (`edIngCandidates`, unchanged since PR-1). For *mingling* the candidates
+  are *mingle* (e-drop), *mingl* (bare) and *ming* (truncated), and the
+  first one present in the validating list wins. Both lists are too small
+  to hold the base: *mingle* is in neither the 20k frequency list (the
+  content script's validator) nor the core's 10,090 headwords (the
+  service worker's), while *ming* is in both — rank 14,790, a WordNet
+  proper noun. So the truncated form wins on every path:
+  - content script — `resolveForm("mingling")` → *ming*: the tag's
+    `data-lemma`, the vocabulary key, and what a click opens;
+  - service worker — `lookup("mingling")` lemmatizes to *ming*, which has
+    a core entry, and answers with it.
+  It is a family, not a word: *kindling* → *kind*, *startling* → *start*,
+  *rustling* → *rust*, *nestling* → *nest*, and the past tenses too
+  (*mingled*, *kindled*). The bundled WordNet lexicon knows every base.
+- **Fix:** `edIngCandidates` no longer offers the truncated stem. A
+  surface whose base the validator lacks now falls through to the
+  conservative rare-word fallback (unlisted surfaces only), which tries
+  the same spelling variants in the same order and returns the base —
+  *mingle*. A surface that is itself listed keeps itself, as before.
+- **Deliberately not done:** letting the service worker adopt such a base
+  for the online tiers (so that a double-click on *mingling* asks for
+  *mingle* itself). Checked and rejected: the fallback cannot tell an
+  inflection from a participial adjective, and it would turn *stilted* →
+  *stilt*, *jaded* → *jade*, *sated* → *sat* in the lookup.
+- **Verification plan:** unit — with a list holding the short words and
+  not the bases: *mingling*, *mingled*, *kindling*, *startling*, *rustling*,
+  *nestling* resolve to their bases; listed bases still win in the first
+  pass (*handling* → *handle*, *sparkled* → *sparkle*); a listed surface
+  keeps itself (*kindling* with *kindling* listed); the frequency index
+  over the real bundled data resolves *mingling* → *mingle*. e2e — a
+  fixture page with the reported sentence: *mingling* is tagged under
+  *mingle* and clicking it opens *mingle* (offline through the seeded
+  cache); `DICT_LOOKUP mingling` no longer answers with the core's *ming*.
+  Gates green.
+- **Risks / edge cases:**
+  - Such words now classify as their base, which is beyond the 20k list,
+    so under the quiet rule they become candidates (dotted) — the rule's
+    own answer for words absent from the corpus (SIP-010), where before
+    they hid behind the short word's rank.
+  - A double-click (or the context menu) still looks the surface up, and
+    the popover is headed *mingling*. The free API answers it with
+    *mingle*'s verb senses and the noun "A mixture; a blending."
+    (recorded 2026-12-21); with a Learner's key, Merriam-Webster's *mingle*
+    entry is expected as a form of *mingle* (the reference's `stems`
+    contract — not recorded, no key). The *mingle* entry alone carries the
+    noun sense the reported sentence needs ("The act of informally meeting
+    numerous people in a group"), which the tag click reaches.
+  - A separate, older mis-lemma class is untouched: participial
+    adjectives whose base is a listed word resolve to that base on the
+    page today (*ragged* → *rag*, *jaded* → *jade*, *stilted* → *stilt*),
+    as does the raw *dying* → *dy* (saved in practice by the rank
+    comparison and the surface's own core entry). Not in this report.
+- **Outcome:** fixed in PR-58 (`pr/58-lemmatizer-truncated-stem`). Gates:
+  typecheck, unit 245/245 (4 new), e2e 46/46 (2 new — the reported
+  sentence on a fixture page: *mingling* is tagged under *mingle* and a
+  click opens *mingle*; `DICT_LOOKUP mingling` answers with the surface,
+  not the core's *ming*). With only the lemmatizer change reverted, both
+  new specs fail (44/46) — they detect this bug. Cut as `1.0.6-rc3`
+  (`npm run package` writes `immerseword-1.0.6-rc3.zip`) — awaiting the
+  maintainer's test; the final 1.0.6 bump is NOT done.

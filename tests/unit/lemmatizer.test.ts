@@ -102,6 +102,34 @@ describe('lemmatizer — validation prevents bad stems', () => {
   });
 });
 
+describe('lemmatizer — never cuts a letter off the stem (SBFP-018)', () => {
+  // The bundled corpus lists the short words but not these bases, so the
+  // truncated stem used to validate: "mingling" → "ming" (the dynasty).
+  const short = new Set(['ming', 'kind', 'start', 'rust', 'nest', 'handle', 'sparkle']);
+  const lem = createLemmatizer({ knownLemmas: short });
+
+  it('an unlisted -ing/-ed surface falls back to its base, not to a shorter word', () => {
+    expect(lem.lemma('mingling')).toBe('mingle');
+    expect(lem.lemma('mingled')).toBe('mingle');
+    expect(lem.lemma('kindling')).toBe('kindle');
+    expect(lem.lemma('kindled')).toBe('kindle');
+    expect(lem.lemma('startling')).toBe('startle');
+    expect(lem.lemma('rustling')).toBe('rustle');
+    expect(lem.lemma('nestling')).toBe('nestle');
+  });
+
+  it('a listed base still wins in the first pass', () => {
+    expect(lem.lemma('handling')).toBe('handle');
+    expect(lem.lemma('handled')).toBe('handle');
+    expect(lem.lemma('sparkled')).toBe('sparkle');
+  });
+
+  it('a surface that is itself listed keeps itself — no fallback for listed words', () => {
+    const listed = createLemmatizer({ knownLemmas: new Set(['kindling', 'kind']) });
+    expect(listed.lemma('kindling')).toBe('kindling');
+  });
+});
+
 describe('lemmatizer — case handling', () => {
   it('lowercases before processing', () => {
     expect(lem.lemma('Went')).toBe('go');

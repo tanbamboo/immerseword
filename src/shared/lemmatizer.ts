@@ -93,9 +93,12 @@ const IRREGULAR: Record<string, string> = {
  * no doubling means an e-drop verb (hoping→hope, shaping→shape, an e-drop
  * verb with a short vowel would double: hopping), and a consonant + l tail
  * is a syllabic-le verb (disgruntled→disgruntle). Everything else keeps the
- * bare stem first (walked→walk, glistened→glisten); the remaining variants
- * stay in the list as late candidates for validation to pick up
- * (controlling→control).
+ * bare stem first (walked→walk, glistened→glisten), the e-restored form
+ * second (licensing→license).
+ *
+ * No candidate cuts a letter off the stem (SBFP-018): "mingl" → "ming"
+ * validated against a list that lacks "mingle", and a lookup of "mingling"
+ * answered with the dynasty.
  */
 const DOUBLED_CONSONANT = /(bb|dd|ff|gg|mm|nn|pp|rr|tt)$/;
 // E-drop consonants: vowel + one of these usually dropped an e (hoping →
@@ -106,9 +109,9 @@ const CONS_L_TAIL = /[b-df-hj-np-tv-xz]l$/; // disgruntl(e), handl(e)
 
 function edIngCandidates(stem: string): string[] {
   if (DOUBLED_CONSONANT.test(stem)) return [stem.slice(0, -1), stem, stem + 'e'];
-  if (VOWEL_CONS_TAIL.test(stem)) return [stem + 'e', stem, stem.slice(0, -1)];
-  if (CONS_L_TAIL.test(stem)) return [stem + 'e', stem, stem.slice(0, -1)];
-  return [stem, stem + 'e', stem.slice(0, -1)];
+  if (VOWEL_CONS_TAIL.test(stem)) return [stem + 'e', stem];
+  if (CONS_L_TAIL.test(stem)) return [stem + 'e', stem];
+  return [stem, stem + 'e'];
 }
 
 /**

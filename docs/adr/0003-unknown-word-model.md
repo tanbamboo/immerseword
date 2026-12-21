@@ -128,3 +128,12 @@ example. A status the learner set themselves, or a word they recorded with "+", 
 ordinary lookups are unchanged. `VocabStore.remove` returns a word to unclassified; the
 tagger releases its spans and a rescan re-judges them. A phrase's recorded examples mark
 each of its words' forms, since a single-word comparison never matches a phrase.
+
+**2026-12-21 (PR-58, bug-2026-12-21-002 / SBFP-018) — an inflected form never resolves to a shorter word.**
+The lemmatizer's -ed/-ing rules offered a third candidate with one letter cut off the stem
+(*mingl* → *ming*), and the validator could only confirm that the short word is listed —
+so *mingling* classified and looked up as the dynasty. No candidate drops a letter from
+the stem any more: an unlisted surface keeps its whole stem, with or without a restored
+*e* (*mingle*, *kindle*, *startle*). Consequence for this decision: such bases lie beyond
+the corpus (rank 0), so under the quiet rule these words now show as candidates — the
+truncated form had passed them off as common words.
