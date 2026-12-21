@@ -1059,4 +1059,10 @@ PR merges. Append-only — never rewrite a merged proposal.
 - **Release candidate:** `1.0.6-rc1` — 1.0.5 is "Submitted — pending
   review" in CHROMEWEBSTORE.md, so the next patch is the unreleased
   version (AGENTS.md "Releases").
-- **Outcome:** appended when the PR merges.
+- **Outcome:** implemented in PR-56 (`pr/56-phrases-with-this-word`). Gates:
+  typecheck, unit 230/230 (16 new), e2e 43/43 (1 new — the row, a tap and
+  ‹ Back, offline through the seeded cache). The candidate is cut as
+  `1.0.6-rc1` (`npm run package` writes `immerseword-1.0.6-rc1.zip`) —
+  awaiting the maintainer's test, which is also the live check of the
+  multi-word Merriam-Webster query ("Not verified" above); the final 1.0.6
+  bump is NOT done.

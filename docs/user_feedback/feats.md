@@ -276,7 +276,7 @@ Analysis and implementation live in [../sip_logs.md](../sip_logs.md).
 
 **Recorded:** 2026-12-21 10:02 +0800
 **Source:** user request (ZCode session)
-**Status:** in progress — see SIP-020
+**Status:** implemented — PR-56 (`pr/56-phrases-with-this-word`); see SIP-020
 
 **Raw request:**
 
