@@ -40,7 +40,18 @@ export interface VocabStore {
   setStatus(lemma: string, status: WordStatus): Promise<VocabEntry>;
   bumpLookup(lemma: string): Promise<void>;
   addExample(lemma: string, example: { text: string; url: string }): Promise<VocabEntry>;
+  /** SBFP-017: forgets a word — it is unclassified again. A missing word is a no-op. */
+  remove(lemma: string): Promise<void>;
   all(): Promise<Record<string, VocabEntry>>;
+}
+
+/**
+ * SBFP-017: an entry that lookups created by themselves — Unknown because
+ * the word was opened, never classified (setStatus counts `timesSeen`) and
+ * never recorded with an example.
+ */
+export function isLookupFlag(entry: VocabEntry | undefined): boolean {
+  return entry?.status === 'unknown' && entry.timesSeen === 0 && !entry.examples?.length;
 }
 
 export function createVocabStore(storage: VocabStorageLike): VocabStore {
@@ -108,6 +119,12 @@ export function createVocabStore(storage: VocabStorageLike): VocabStore {
       all[lemma] = entry;
       await write(all);
       return entry;
+    },
+    async remove(lemma) {
+      const all = await readAll();
+      if (!(lemma in all)) return;
+      delete all[lemma];
+      await write(all);
     },
     async all() {
       return readAll();

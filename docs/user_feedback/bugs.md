@@ -259,3 +259,17 @@ report's arrival time in session.)*
 > /ˈæfluwənt/", and adjective having a large amount of money and owning many
 > expensive things. “an affluent country”. it seems it shows the definition of
 > "affluent"
+
+---
+
+## bug-2026-12-21-001 — "+" on a phrase opened from "Phrases with shake" seems to record the word, not the phrase
+
+**Recorded:** 2026-12-21 10:46 +0800
+**Source:** user report (ZCode session — while testing the 1.0.6-rc1 candidate of SIP-020)
+**Status:** fixed — PR-57 (`pr/57-record-phrase-not-word`); see SBFP-017
+
+**Raw report:**
+
+> it works, but after click "shark up" from "Phrases with shake" section,
+> click the button "+" in that popover window should record this phrase but
+> not word "shake"

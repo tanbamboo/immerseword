@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { createVocabStore, type VocabStorageLike } from '../../src/shared/vocab';
+import { createVocabStore, isLookupFlag, type VocabStorageLike } from '../../src/shared/vocab';
 import type { WordStatus } from '../../src/shared/types';
 
 function fakeStorage() {
@@ -51,6 +51,26 @@ describe('vocab store', () => {
     const entry = await store.getEntry('gossamer');
     expect(entry?.lookupCount).toBe(1);
     expect(entry?.status).toBe('learning'); // unchanged
+  });
+
+  it('remove forgets a word; isLookupFlag tells a lookup-made flag from the learner’s own mark (SBFP-017)', async () => {
+    const store = createVocabStore(setup.storage);
+    await store.bumpLookup('gossamer'); // opened → Unknown by the lookup alone
+    expect(isLookupFlag(await store.getEntry('gossamer'))).toBe(true);
+
+    await store.setStatus('effulgence', 'unknown'); // the learner said so
+    expect(isLookupFlag(await store.getEntry('effulgence'))).toBe(false);
+
+    await store.bumpLookup('ephemeral');
+    await store.addExample('ephemeral', { text: 'an ephemeral moment', url: '' }); // recorded with "+"
+    expect(isLookupFlag(await store.getEntry('ephemeral'))).toBe(false);
+    expect(isLookupFlag(undefined)).toBe(false);
+
+    await store.remove('gossamer');
+    expect(await store.getEntry('gossamer')).toBeUndefined();
+    expect(Object.keys(await store.all()).sort()).toEqual(['effulgence', 'ephemeral']);
+    await store.remove('never-there'); // a missing word is a no-op
+    expect(Object.keys(await store.all()).sort()).toEqual(['effulgence', 'ephemeral']);
   });
 
   it('all() exposes the full map for the side panel', async () => {

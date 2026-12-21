@@ -286,26 +286,47 @@ export function createTagger(options: TaggerOptions) {
     return total;
   }
 
+  /** Puts a tag span's text back in place of the span. */
+  function unwrapSpan(span: HTMLElement, parent: Node): void {
+    for (const child of [...span.childNodes]) {
+      if (child instanceof HTMLElement && child.classList.contains('iw-f')) {
+        for (const inner of [...child.childNodes]) parent.insertBefore(inner, span);
+        child.remove();
+      } else {
+        parent.insertBefore(child, span);
+      }
+    }
+    span.remove();
+  }
+
   /** Removes every tag span under `root`, restoring pristine text nodes. */
   function untag(root: ParentNode = document.body): void {
     scanTokens.set(root, (scanTokens.get(root) ?? 0) + 1); // cancel in-flight batches
-    root.querySelectorAll('span.iw-word').forEach((span) => {
+    root.querySelectorAll<HTMLElement>('span.iw-word').forEach((span) => {
       const parent = span.parentNode;
       if (!parent) return;
-      for (const child of [...span.childNodes]) {
-        if (child instanceof HTMLElement && child.classList.contains('iw-f')) {
-          for (const inner of [...child.childNodes]) parent.insertBefore(inner, span);
-          child.remove();
-        } else {
-          parent.insertBefore(child, span);
-        }
-      }
-      span.remove();
+      unwrapSpan(span, parent);
       parent.normalize();
     });
     // normalize() merged the restored fragments into nodes the scan has
     // already seen — clear tracking so a rescan can re-classify them.
     processed.clear();
+  }
+
+  /**
+   * SBFP-017: unwraps one lemma's tag span under `root`. A rescan then
+   * re-judges the restored text: back to a candidate under the frequency
+   * rule, or to plain text.
+   */
+  function release(lemma: string, root: ParentNode = document): void {
+    root
+      .querySelectorAll<HTMLElement>(`span.iw-word[data-lemma="${CSS.escape(lemma)}"]`)
+      .forEach((span) => {
+        const parent = span.parentNode;
+        if (!parent) return;
+        unwrapSpan(span, parent);
+        parent.normalize();
+      });
   }
 
   /** Applies new settings; re-classification requires unwrap + rescan. */
@@ -335,5 +356,5 @@ export function createTagger(options: TaggerOptions) {
       });
   }
 
-  return { scan, rescan, untag, applySettings, setStudyMode, setVocab, refreshStatus, classify };
+  return { scan, rescan, untag, release, applySettings, setStudyMode, setVocab, refreshStatus, classify };
 }

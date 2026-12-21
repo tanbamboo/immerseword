@@ -998,4 +998,119 @@ export const tests = [
       });
     },
   },
+  {
+    name: 'recording a phrase with "+" releases the word it was reached from; the example marks the phrase (SBFP-017)',
+    async run() {
+      await withHarness(async ({ browser, baseUrl }) => {
+        const extensionId = (await import('./harness.mjs')).getExtensionId(browser);
+        const panel = await (await import('./harness.mjs')).openExtensionPage(
+          browser,
+          extensionId,
+          'sidepanel/sidepanel.html',
+        );
+        await panel.evaluate(() => {
+          const sense = (definition, example) => (example ? { definition, example } : { definition });
+          chrome.storage.local.set({
+            'iw:mwKey': 'e2e-key',
+            'iw:dictCache6': {
+              'mw:observe': {
+                e: { lemma: 'observe', senses: [sense('to watch carefully')], phrases: ['observe on', 'observe from'] },
+              },
+              'observe on': { e: { lemma: 'observe on', senses: [sense('to act on (something)')] } },
+              'mw:observe on': {
+                e: { lemma: 'observe on', senses: [sense('to act on (something)', 'observed on the news')] },
+              },
+            },
+          });
+        });
+        // The panel stays open to read the vocabulary back.
+        const vocab = () =>
+          panel.evaluate(
+            () =>
+              new Promise((resolve) =>
+                chrome.storage.local.get('iw:vocab', (found) =>
+                  resolve(
+                    Object.fromEntries(
+                      Object.entries(found['iw:vocab'] ?? {}).map(([k, v]) => [k, { status: v.status, examples: (v.examples ?? []).length }]),
+                    ),
+                  ),
+                ),
+              ),
+          );
+        const page = await openArticle(browser, baseUrl);
+        const watcher = watchPage(page, 'phrase-record');
+
+        await clickWord(page, 'observe');
+        // Opening the word flags it Unknown — the lookup rule (ADR-0003).
+        await page.waitForFunction(
+          () =>
+            document.querySelector('span.iw-word[data-lemma="observe"]')?.dataset.iwStatus === 'unknown' &&
+            document.getElementById('iw-popover-host').shadowRoot.querySelectorAll('.card .phr-w').length === 2,
+          { timeout: 15_000, polling: 200 },
+        );
+        assert.deepEqual(await vocab(), { observe: { status: 'unknown', examples: 0 } });
+
+        await page.evaluate(() => {
+          [...document.getElementById('iw-popover-host').shadowRoot.querySelectorAll('.card .phr-w')]
+            .find((b) => b.textContent === 'observe on')
+            .click();
+        });
+        await page.waitForFunction(
+          () =>
+            document.getElementById('iw-popover-host').shadowRoot.querySelector('.card .head .lemma')?.textContent ===
+              'observe on' &&
+            document.getElementById('iw-popover-host').shadowRoot.querySelector('.card .learners .def') !== null,
+          { timeout: 15_000, polling: 200 },
+        );
+        await page.evaluate(() => {
+          document.getElementById('iw-popover-host').shadowRoot.querySelector('.card .head .add').click();
+        });
+
+        // The phrase holds the example and the word is gone from the vocabulary…
+        await page.waitForFunction(
+          () => document.getElementById('iw-popover-host').shadowRoot.querySelector('.card .met') !== null,
+          { timeout: 15_000, polling: 200 },
+        );
+        assert.deepEqual(await vocab(), { 'observe on': { status: 'unknown', examples: 1 } });
+        // …and the page re-judges the word: a candidate again (rank 7,565 at
+        // full density), no longer Unknown.
+        await page.waitForFunction(
+          () => document.querySelector('span.iw-word[data-lemma="observe"]')?.dataset.iwStatus === 'candidate',
+          { timeout: 15_000, polling: 200 },
+        );
+        const recorded = await page.evaluate(() => ({
+          marks: [...document.getElementById('iw-popover-host').shadowRoot.querySelectorAll('.card .met mark')].map((m) => m.textContent),
+          sentence: document.getElementById('iw-popover-host').shadowRoot.querySelector('.card .met .ex')?.textContent,
+        }));
+        assert.equal(
+          recorded.sentence,
+          '“She kept studying for the exam because she wanted to observe how language slowly reveals itself, word by word.”',
+        );
+        assert.deepEqual(recorded.marks, ['observe']); // each word of the phrase the sentence contains
+
+        // ‹ Back: the word's card claims no status for it any more.
+        await page.evaluate(() => {
+          document.getElementById('iw-popover-host').shadowRoot.querySelector('.card .back').click();
+        });
+        await page.waitForFunction(
+          () =>
+            document.getElementById('iw-popover-host').shadowRoot.querySelector('.card .head .lemma')?.textContent ===
+              'observe' &&
+            document.getElementById('iw-popover-host').shadowRoot.querySelector('.card .learners .phr-w') !== null,
+          { timeout: 15_000, polling: 200 },
+        );
+        assert.equal(
+          await page.evaluate(
+            () =>
+              document.getElementById('iw-popover-host').shadowRoot.querySelector('.card .status-row button.active')?.dataset.status ??
+              null,
+          ),
+          null,
+        );
+        watcher.assertClean();
+        await page.close();
+        await panel.close();
+      });
+    },
+  },
 ];

@@ -408,3 +408,44 @@ describe('English validation for unlisted words (SBFP-011)', () => {
     expect(lemmasIn(root)).toEqual(['zhiliang']);
   });
 });
+
+describe('tagger — release (SBFP-017)', () => {
+  const statusOf = (classified: string | null) => (lemma: string) =>
+    lemma === classified ? ('unknown' as WordStatus) : undefined;
+
+  it('unwraps one lemma’s spans and leaves the text intact; other tags stay', async () => {
+    const tagger = makeTagger({ vocab: { statusOf: statusOf('house') }, settings: { tagDensity: 'full' } });
+    const root = article('<p>The house stood at the end of the road. Serendipity.</p>');
+    await tagger.scan(root);
+    expect(lemmasIn(root)).toEqual(['house', 'serendipity']); // house: Unknown by the vocabulary
+
+    tagger.release('house', root);
+    expect(lemmasIn(root)).toEqual(['serendipity']);
+    expect(root.textContent).toBe('The house stood at the end of the road. Serendipity.');
+  });
+
+  it('a rescan re-judges the released word under the frequency rule: untagged within the band', async () => {
+    const tagger = makeTagger({ vocab: { statusOf: statusOf('house') }, settings: { tagDensity: 'full' } });
+    const root = article('<p>The house stood at the end of the road.</p>');
+    await tagger.scan(root);
+    expect(lemmasIn(root)).toEqual(['house']);
+    tagger.release('house', root);
+    tagger.setVocab({ statusOf: () => undefined }); // the word left the vocabulary
+    await tagger.rescan(root);
+    expect(lemmasIn(root)).toEqual([]); // rank 3 — inside every band
+  });
+
+  it('… and a candidate again when the band says so', async () => {
+    const tagger = makeTagger({ vocab: { statusOf: statusOf('observe') }, settings: { tagDensity: 'full' } });
+    const root = article('<p>She wanted to observe it.</p>');
+    await tagger.scan(root);
+    expect(root.querySelector<HTMLElement>('span.iw-word[data-lemma="observe"]')?.dataset.iwStatus).toBe('unknown');
+
+    tagger.release('observe', root);
+    tagger.setVocab({ statusOf: () => undefined });
+    await tagger.rescan(root);
+    const again = root.querySelector<HTMLElement>('span.iw-word[data-lemma="observe"]');
+    expect(again?.dataset.iwStatus).toBe('candidate'); // rank 7,565 — beyond 5k under full density
+    expect(lemmasIn(root)).toEqual(['observe']); // wrapped once, not twice
+  });
+});

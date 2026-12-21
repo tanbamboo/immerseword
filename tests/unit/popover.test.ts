@@ -1002,3 +1002,140 @@ describe('"Phrases with this word" row (SIP-020)', () => {
     popover.close();
   });
 });
+
+describe('recording a phrase does not record the word it was reached from (SBFP-017)', () => {
+  const SHAKE: DictionaryEntry = { lemma: 'shake', senses: [{ partOfSpeech: 'verb', definition: 'move back and forth' }] };
+  const SHAKE_MW: DictionaryEntry = { lemma: 'shake', senses: [{ definition: 'to move violently' }], phrases: ['shake up'] };
+  const SHAKE_UP: DictionaryEntry = {
+    lemma: 'shake up',
+    senses: [{ partOfSpeech: 'verb', definition: 'To agitate by shaking.' }],
+    synonyms: ['agitate'],
+  };
+  const SHAKE_UP_MW: DictionaryEntry = { lemma: 'shake up', senses: [{ definition: 'to make many changes in (something)' }] };
+  const AGITATE: DictionaryEntry = { lemma: 'agitate', senses: [{ partOfSpeech: 'verb', definition: 'to shake' }] };
+  const SENTENCE = 'Maybe I needed to shake something up in my life.';
+  const FORMS: Record<string, string> = { shook: 'shake', shaking: 'shake', shakes: 'shake' };
+
+  /** The report's sentence, with "shake" as the page word the popover is anchored to. */
+  function make(sentenceHtml = `<p>Maybe I needed to <span class="iw-word" data-lemma="shake">shake</span> something up in my life. It was time.</p>`) {
+    document.body.innerHTML = sentenceHtml;
+    const span = document.querySelector('span.iw-word') as HTMLElement;
+    const vocab = createVocabStore(fakeStorage());
+    const chain: Record<string, DictionaryEntry> = { shake: SHAKE, 'shake up': SHAKE_UP, agitate: AGITATE };
+    const learners: Record<string, DictionaryEntry> = { shake: SHAKE_MW, 'shake up': SHAKE_UP_MW };
+    const popover = createPopover({
+      lookup: async (word: string) => ({ entry: chain[word] ?? null, source: 'core' }),
+      lookupLearners: async (word: string) => ({ entry: learners[word] ?? null, reason: 'notfound' as const }),
+      vocab,
+      isWordForm: (lemma, token) => (FORMS[token.toLowerCase()] ?? token.toLowerCase()) === lemma,
+    });
+    const tapPhrase = async () => {
+      await popover.openFor(span, 'shake', 'shake');
+      await vi.waitFor(() => {
+        expect(popover._card.querySelector('.learners .phr-w')).not.toBeNull();
+      });
+      (popover._card.querySelector('.learners .phr-w') as HTMLElement).click();
+      await vi.waitFor(() => {
+        expect(popover._card.querySelector('.learners .def')?.textContent).toContain('many changes');
+      });
+    };
+    const clickPlus = () => (popover._card.querySelector('.head .add') as HTMLElement).click();
+    const keys = async () => Object.keys(await vocab.all()).sort();
+    return { popover, vocab, tapPhrase, clickPlus, keys };
+  }
+
+  it('"+": the example goes to the phrase, and the word’s lookup-made Unknown flag is dropped', async () => {
+    const { popover, vocab, tapPhrase, clickPlus, keys } = make();
+    await tapPhrase();
+    // Opening "shake" flagged it Unknown — the lookup rule (ADR-0003).
+    expect((await vocab.getEntry('shake'))?.status).toBe('unknown');
+
+    clickPlus();
+    await vi.waitFor(async () => {
+      await expect(keys()).resolves.not.toContain('shake');
+    });
+    expect(await keys()).toEqual(['shake up']);
+    expect((await vocab.getEntry('shake up'))?.examples?.[0]?.text).toBe(SENTENCE);
+
+    // The card underneath no longer claims a status for the word.
+    (popover._card.querySelector('.back') as HTMLElement).click();
+    expect(popover._card.querySelector('.head .lemma')?.textContent).toBe('shake');
+    expect(popover._card.querySelector('.status-row button.active')).toBeNull();
+    expect(popover._card.querySelector('.met')).toBeNull();
+    popover.close();
+  });
+
+  it('a word the learner classified themselves is kept', async () => {
+    const { popover, vocab, tapPhrase, clickPlus } = make();
+    await vocab.setStatus('shake', 'unknown'); // their own click, another day
+    await tapPhrase();
+    clickPlus();
+    await vi.waitFor(() => {
+      expect(popover._card.querySelector('.met')).not.toBeNull();
+    });
+    expect((await vocab.getEntry('shake'))?.status).toBe('unknown');
+    popover.close();
+  });
+
+  it('a word with a recorded example is kept', async () => {
+    const { popover, vocab, tapPhrase, clickPlus } = make();
+    await vocab.addExample('shake', { text: 'Shake the bottle first.', url: '' });
+    await tapPhrase();
+    clickPlus();
+    await vi.waitFor(() => {
+      expect(popover._card.querySelector('.met')).not.toBeNull();
+    });
+    expect((await vocab.getEntry('shake'))?.examples).toHaveLength(1);
+    popover.close();
+  });
+
+  it('looking at the phrase without recording it changes nothing', async () => {
+    const { popover, vocab, tapPhrase } = make();
+    await tapPhrase();
+    expect((await vocab.getEntry('shake'))?.status).toBe('unknown');
+    popover.close();
+  });
+
+  it('a status click on the phrase drops the flag too', async () => {
+    const { popover, vocab, tapPhrase, keys } = make();
+    await tapPhrase();
+    (popover._card.querySelector<HTMLButtonElement>('button[data-status="learning"]') as HTMLButtonElement).click();
+    await vi.waitFor(async () => {
+      await expect(keys()).resolves.toEqual(['shake up']);
+    });
+    expect((await vocab.getEntry('shake up'))?.status).toBe('learning');
+    popover.close();
+  });
+
+  it('only while the phrase is the card: a further lookup from it does not drop the word', async () => {
+    const { popover, vocab, tapPhrase, clickPlus } = make();
+    await tapPhrase();
+    (popover._card.querySelector('.syn-w') as HTMLElement).click(); // the phrase’s synonym "agitate"
+    await vi.waitFor(() => {
+      expect(popover._card.querySelector('.head .lemma')?.textContent).toBe('agitate');
+    });
+    clickPlus();
+    await vi.waitFor(() => {
+      expect(popover._card.querySelector('.met')).not.toBeNull();
+    });
+    expect((await vocab.getEntry('agitate'))?.examples).toHaveLength(1);
+    expect((await vocab.getEntry('shake'))?.status).toBe('unknown');
+    popover.close();
+  });
+
+  it('Recently met marks each word of the phrase in the recorded sentence, inflected forms included', async () => {
+    const { popover, tapPhrase, clickPlus } = make(
+      '<p>The coach <span class="iw-word" data-lemma="shake">shook</span> things up by hiring new assistants. More.</p>',
+    );
+    await tapPhrase();
+    clickPlus();
+    await vi.waitFor(() => {
+      expect(popover._card.querySelector('.met mark')).not.toBeNull();
+    });
+    expect(popover._card.querySelector('.met .ex')?.textContent).toBe(
+      '“The coach shook things up by hiring new assistants.”',
+    );
+    expect([...popover._card.querySelectorAll('.met mark')].map((m) => m.textContent)).toEqual(['shook', 'up']);
+    popover.close();
+  });
+});

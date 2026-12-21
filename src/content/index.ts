@@ -53,11 +53,27 @@ const statusMap = new Map<string, WordStatus>();
  * (bug-2026-11-12-001) — so re-examine the page and the reader article.
  * Per-root scan invalidation makes overlapping calls safe.
  */
-function onVocabClassified(lemma: string, status: WordStatus | 'candidate'): void {
+function onVocabClassified(lemma: string, status: WordStatus): void {
   tagger?.refreshStatus(lemma, status);
   if ((status === 'learning' || status === 'unknown') && currentSettings.taggingEnabled) {
     void tagger?.rescan(document.body);
     if (readerArticle) void tagger?.rescan(readerArticle);
+  }
+}
+
+/**
+ * SBFP-017: a word left the vocabulary — its lookup-made flag was dropped
+ * when a phrase of it was recorded. Unclassified again, its tags are
+ * released and the page is re-judged.
+ */
+function onVocabRemoved(lemma: string): void {
+  statusMap.delete(lemma);
+  if (!tagger) return;
+  tagger.release(lemma);
+  if (readerArticle) tagger.release(lemma, readerArticle);
+  if (currentSettings.taggingEnabled) {
+    void tagger.rescan(document.body);
+    if (readerArticle) void tagger.rescan(readerArticle);
   }
 }
 
@@ -360,15 +376,20 @@ chrome.storage.onChanged.addListener((changes, area) => {
   const prev = (changes['iw:vocab'].oldValue ?? {}) as Record<string, { status: WordStatus }>;
   const next = (changes['iw:vocab'].newValue ?? {}) as Record<string, { status: WordStatus }>;
   for (const lemma of new Set([...Object.keys(prev), ...Object.keys(next)])) {
-    if (prev[lemma]?.status !== next[lemma]?.status) {
-      const status = next[lemma]?.status ?? 'candidate';
-      if (status !== 'candidate') statusMap.set(lemma, status);
+    // SBFP-017: a word that left the vocabulary is unclassified again —
+    // its tags are re-judged, and nothing is counted as a classification.
+    if (prev[lemma] && !next[lemma]) {
+      onVocabRemoved(lemma);
+    } else if (prev[lemma]?.status !== next[lemma]?.status) {
+      const status = next[lemma]?.status;
+      if (!status) continue;
+      statusMap.set(lemma, status);
       onVocabClassified(lemma, status);
       void chrome.runtime
         .sendMessage({
           type: 'SESSION_WORD_CLASSIFIED',
           lemma,
-          status: next[lemma]?.status ?? 'unknown',
+          status,
         } satisfies IwMessage)
         .catch(() => undefined);
     }
